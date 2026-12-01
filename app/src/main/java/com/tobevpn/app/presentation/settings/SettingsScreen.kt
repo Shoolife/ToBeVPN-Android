@@ -1,5 +1,6 @@
 package com.tobevpn.app.presentation.settings
 
+import androidx.compose.foundation.layout.absoluteOffset
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -811,6 +812,22 @@ internal fun AccountCard(
                         }
                     }
                 }
+            }
+            // The achievements had: a gold badge in the corner, opening their list.
+            val achievements by com.tobevpn.app.newyear.NewYear.achievements.collectAsStateWithLifecycle()
+            var achievementsOpen by remember { mutableStateOf(false) }
+            if (achievements.isNotEmpty()) {
+                com.tobevpn.app.newyear.AchievementsBadge(
+                    count = achievements.size,
+                    onClick = { achievementsOpen = true },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .absoluteOffset(y = (-8).dp)
+                        .padding(end = 10.dp),
+                )
+            }
+            if (achievementsOpen) {
+                com.tobevpn.app.newyear.AchievementsDialog(achievements, onDismiss = { achievementsOpen = false })
             }
         }
     }

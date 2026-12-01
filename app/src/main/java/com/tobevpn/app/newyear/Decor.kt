@@ -196,13 +196,13 @@ private data class Quad(val a: Float, val b: Float, val c: Float, val d: Float)
  */
 @Composable
 fun NewYearCountdown(onClick: () -> Unit) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(NewYear.nowMillis()) }
     val left = NewYear.nextNewYear() - now
     val lastDay = left <= 86_400_000L
     LaunchedEffect(lastDay) {
         while (true) {
             delay(if (lastDay) 1000 else 30_000)
-            now = System.currentTimeMillis()
+            now = NewYear.nowMillis()
         }
     }
     val label = if (lastDay) {

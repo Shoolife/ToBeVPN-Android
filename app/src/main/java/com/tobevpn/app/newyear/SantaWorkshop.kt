@@ -1,5 +1,8 @@
 package com.tobevpn.app.newyear
 
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -54,6 +57,8 @@ import java.util.Calendar
 import kotlinx.coroutines.delay
 
 private const val THIEF_NOTE_SHOWN_MS = 9_000L
+private const val ACHIEVEMENT_SHOWN_MS = 4_500L
+private const val ACHIEVEMENT_AFTER_NOTE_MS = 900L
 
 /**
  * Santa's workshop, opened from the New Year countdown: the animated scene,
@@ -74,6 +79,16 @@ fun SantaWorkshopDialog(onDismiss: () -> Unit) {
         delay(THIEF_NOTE_SHOWN_MS)
         noteOpen = false
     }
+    // The first scare earns an achievement: a banner slides in at the top.
+    var achievement by remember { mutableStateOf(false) }
+    LaunchedEffect(scaredCount) {
+        if (scaredCount == 0 || !NewYear.unlockThiefAchievement()) return@LaunchedEffect
+        // After the note about the thief has unfolded below.
+        delay(ACHIEVEMENT_AFTER_NOTE_MS)
+        achievement = true
+        delay(ACHIEVEMENT_SHOWN_MS)
+        achievement = false
+    }
     var frame by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -83,11 +98,11 @@ fun SantaWorkshopDialog(onDismiss: () -> Unit) {
             }
         }
     }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(NewYear.nowMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
-            now = System.currentTimeMillis()
+            now = NewYear.nowMillis()
         }
     }
     val target = NewYear.nextNewYear()
@@ -162,6 +177,13 @@ fun SantaWorkshopDialog(onDismiss: () -> Unit) {
                         }
                     }
                 }
+                AchievementBanner(
+                    visible = achievement,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 12.dp, start = 16.dp, end = 16.dp),
+                )
             }
         }
     }
@@ -178,7 +200,7 @@ private fun WorkshopContent(
     onClose: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val dark = frostDark()
     Column(
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -326,6 +348,104 @@ private fun WorkshopContent(
             },
         ) {
             Text(stringResource(R.string.santa_workshop_close), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** The achievement just earned: the same card as in the achievements' list, sliding in from the top. */
+@Composable
+internal fun AchievementBanner(visible: Boolean, modifier: Modifier = Modifier, id: String = NewYear.ACHIEVEMENT_THIEF) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = androidx.compose.animation.slideInVertically(tween(650, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { -it * 2 } +
+            fadeIn(tween(450)),
+        exit = androidx.compose.animation.slideOutVertically(tween(500, easing = androidx.compose.animation.core.FastOutLinearInEasing)) { -it * 2 } +
+            fadeOut(tween(400)),
+    ) {
+        AchievementCard(
+            NewYear.Achievement(id, 0L), // no date when just earned
+            justEarned = true,
+            modifier = Modifier.shadow(10.dp, RoundedCornerShape(18.dp)),
+        )
+    }
+}
+
+/** The achievement's badge: the thief's head (as at the window), in a gold ring. */
+@Composable
+internal fun ThiefBadge(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        drawIntoCanvas { canvas ->
+            val native = canvas.nativeCanvas
+            native.save()
+            native.scale(size.width / 40f, size.height / 40f)
+            val c = Ctx(native)
+            // Gold ring, dark inside.
+            val ring = c.createLinearGradient(0, 0, 40, 40)
+            ring.addColorStop(0, "#00deac")
+            ring.addColorStop(1, "#0fa2ed")
+            c.fillStyle = ring
+            c.beginPath()
+            c.arc(20, 20, 20, 0, PI * 2)
+            c.fill()
+            c.fillStyle = "#13261a"
+            c.beginPath()
+            c.arc(20, 20, 17.5, 0, PI * 2)
+            c.fill()
+            val cx = 20.0
+            val headY = 22.0
+            // Ears.
+            c.fillStyle = "#3f9b3a"
+            c.beginPath()
+            c.moveTo(cx - 8, headY - 3)
+            c.lineTo(cx - 15, headY - 11)
+            c.lineTo(cx - 5, headY - 7)
+            c.closePath()
+            c.moveTo(cx + 8, headY - 3)
+            c.lineTo(cx + 15, headY - 11)
+            c.lineTo(cx + 5, headY - 7)
+            c.closePath()
+            c.fill()
+            // Furry head.
+            val fur = c.createRadialGradient(cx - 2, headY - 4, 1, cx, headY, 10)
+            fur.addColorStop(0, "#6ccf5a")
+            fur.addColorStop(1, "#2f7d2c")
+            c.fillStyle = fur
+            c.beginPath()
+            for (k in 0..20) {
+                val a = (k / 20.0) * PI * 2
+                val r = 9.0 + (k % 2) * 0.9
+                val px = cx + mCos(a) * r
+                val py = headY + mSin(a) * r * 0.92
+                if (k == 0) c.moveTo(px, py) else c.lineTo(px, py)
+            }
+            c.fill()
+            // Eyes, looking aside; brows; the grin.
+            for (ex in listOf(-3.6, 3.6)) {
+                c.fillStyle = "#ffe14d"
+                c.beginPath()
+                c.ellipse(cx + ex, headY - 2, 2.5, 2.0, if (ex < 0) 0.25 else -0.25, 0, PI * 2)
+                c.fill()
+                c.fillStyle = "#2a1a05"
+                c.beginPath()
+                c.arc(cx + ex + 0.9, headY - 1.7, 0.9, 0, PI * 2)
+                c.fill()
+            }
+            c.strokeStyle = "#1f4f1c"
+            c.lineWidth = 0.9
+            c.beginPath()
+            c.moveTo(cx - 6, headY - 5.5)
+            c.lineTo(cx - 2, headY - 4)
+            c.moveTo(cx + 6, headY - 5.5)
+            c.lineTo(cx + 2, headY - 4)
+            c.stroke()
+            c.strokeStyle = "#173d15"
+            c.lineWidth = 0.9
+            c.beginPath()
+            c.moveTo(cx - 5, headY + 2.5)
+            c.quadraticCurveTo(cx, headY + 6, cx + 5.5, headY + 2)
+            c.stroke()
+            native.restore()
         }
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,6 +110,13 @@ fun AboutScreen(
         viewModel.diagnosticLogHistoryState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showWhatsNew by remember { mutableStateOf(false) }
+    var hatEarned by remember { mutableStateOf(false) }
+    LaunchedEffect(hatEarned) {
+        if (hatEarned) {
+            kotlinx.coroutines.delay(4_500)
+            hatEarned = false
+        }
+    }
     var showDiagnosticInfo by remember { mutableStateOf(false) }
     var showDiagnosticHistory by remember { mutableStateOf(false) }
     var diagnosticModeToast by remember { mutableStateOf<Toast?>(null) }
@@ -180,6 +188,7 @@ fun AboutScreen(
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -212,69 +221,17 @@ fun AboutScreen(
                 .verticalScrollWithCues(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // New Year: the logo wears the fur hat, tilted on its top right
-            // (as on the desktop), with room above for it.
+            // New Year: the logo wears the hat (pull it off: a hand puts it
+            // back, the first time an achievement); held, the diagnostics.
             val newYearHat = com.tobevpn.app.newyear.NewYear.state.collectAsStateWithLifecycle().value.let { it.active && it.outfit }
-            val hat = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.ny_furhat)
-            Spacer(modifier = Modifier.height(if (newYearHat) 48.dp else 24.dp))
-            Image(
-                painter = painterResource(R.drawable.onboarding_logo),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(88.dp)
-                    .drawWithContent {
-                        drawContent()
-                        if (newYearHat) {
-                            val w = size.width * 0.94f
-                            val left = size.width * 0.255f
-                            val top = -size.height * 0.22f
-                            val pivot = androidx.compose.ui.geometry.Offset(left + w / 2, top + w / 2)
-                            val bitmap = hat.asAndroidBitmap()
-                            val dst = android.graphics.RectF(left, top, left + w, top + w)
-                            // Its shadow (as the desktop: drop-shadow(-1px 4px 4px
-                            // rgba(0,0,0,0.5))) falls only on the shield it is worn
-                            // on: drawn in a layer, then kept only where the logo is.
-                            drawIntoCanvas { canvas ->
-                                val native = canvas.nativeCanvas
-                                native.saveLayer(0f, 0f, size.width, size.height, null)
-                                rotate(8f, pivot = pivot) {
-                                    drawIntoCanvas { rotated ->
-                                        com.tobevpn.app.newyear.SpriteShadow.draw(
-                                            rotated.nativeCanvas, bitmap, dst,
-                                            -1.dp.toPx(), 4.dp.toPx(), 4.dp.toPx(), 0.5f,
-                                        )
-                                    }
-                                }
-                                val mask = android.graphics.Paint().apply {
-                                    xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
-                                }
-                                native.saveLayer(0f, 0f, size.width, size.height, mask)
-                                drawContent()
-                                native.restore()
-                                native.restore()
-                            }
-                            rotate(8f, pivot = pivot) {
-                                drawIntoCanvas { canvas ->
-                                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
-                                    canvas.nativeCanvas.drawBitmap(bitmap, null, dst, paint)
-                                }
-                            }
-                        }
-                    }
-                    .pointerInput(viewModel) {
-                        detectTapGestures(
-                            onPress = {
-                                val releasedBeforeTimeout = withTimeoutOrNull(
-                                    DIAGNOSTIC_HOLD_DURATION_MS,
-                                ) {
-                                    tryAwaitRelease()
-                                } != null
-                                if (!releasedBeforeTimeout) {
-                                    viewModel.toggleDiagnosticMode()
-                                }
-                            },
-                        )
-                    },
+            Spacer(modifier = Modifier.height(24.dp))
+            com.tobevpn.app.newyear.AboutLogo(
+                hatOn = newYearHat,
+                onLongPress = { viewModel.toggleDiagnosticMode() },
+                onHatAchievement = {
+                    hatEarned = true
+                },
+                holdMillis = DIAGNOSTIC_HOLD_DURATION_MS,
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
@@ -387,6 +344,15 @@ fun AboutScreen(
             )
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+    com.tobevpn.app.newyear.AchievementBanner(
+        visible = hatEarned,
+        id = com.tobevpn.app.newyear.NewYear.ACHIEVEMENT_HAT,
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .statusBarsPadding()
+            .padding(top = 12.dp, start = 16.dp, end = 16.dp),
+    )
     }
 
     if (showWhatsNew) {

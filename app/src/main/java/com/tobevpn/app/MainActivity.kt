@@ -245,6 +245,10 @@ class MainActivity : AppCompatActivity() {
                                         .graphicsLayer { alpha = navPreviewAlpha },
                                 )
                             }
+                            // New Year: an achievement earned away from its own screen.
+                            com.tobevpn.app.newyear.AchievementToastHost(
+                                modifier = Modifier.align(Alignment.TopCenter),
+                            )
                             if (BuildConfig.DEBUG) {
                                 AnimatedVisibility(
                                     visible = onboardingPreview,

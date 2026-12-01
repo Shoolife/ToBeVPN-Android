@@ -1023,4 +1023,17 @@
     <string name="newyear_part_countdown_description">Days to the holiday in the top bar, and Santa\'s workshop</string>
     <string name="newyear_part_splash">Snow globe on the splash</string>
     <string name="newyear_part_splash_description">The shield in a snow globe when the app starts</string>
+    <string name="achievement_unlocked">Achievement unlocked</string>
+    <string name="achievement_thief_title">Thief scarer</string>
+    <string name="achievement_thief_text">Scared the thief off</string>
+    <string name="achievements_title">New Year achievements</string>
+    <string name="achievements_close">Close</string>
+    <string name="achievement_earned">Earned %1$s</string>
+    <string name="achievements_count">Earned: %1$d</string>
+    <string name="achievement_santa_title">You found Santa</string>
+    <string name="achievement_santa_text">Santa winked at you</string>
+    <string name="achievement_hat_title">Hat snatcher</string>
+    <string name="achievement_hat_text">Tried to take the logo\'s hat</string>
+    <string name="achievement_speed_title">Speed demon</string>
+    <string name="achievement_speed_text">Tested the internet speed 10 times</string>
 </resources>

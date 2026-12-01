@@ -1041,4 +1041,17 @@
     <string name="newyear_part_countdown_description">Дни до праздника в верхней панели и Мастерская Деда Мороза</string>
     <string name="newyear_part_splash">Снежный шар на заставке</string>
     <string name="newyear_part_splash_description">Щит в снежном шаре при запуске приложения</string>
+    <string name="achievement_unlocked">Ачивка получена</string>
+    <string name="achievement_thief_title">Гроза воришек</string>
+    <string name="achievement_thief_text">Спугнули воришку</string>
+    <string name="achievements_title">Новогодние ачивки</string>
+    <string name="achievements_close">Закрыть</string>
+    <string name="achievement_earned">Получена %1$s</string>
+    <string name="achievements_count">Получено: %1$d</string>
+    <string name="achievement_santa_title">Вы нашли Санту</string>
+    <string name="achievement_santa_text">Санта подмигнул вам</string>
+    <string name="achievement_hat_title">Похититель шапки</string>
+    <string name="achievement_hat_text">Попытались забрать шапку у символа</string>
+    <string name="achievement_speed_title">Лихач</string>
+    <string name="achievement_speed_text">10 раз проверили скорость интернета</string>
 </resources>

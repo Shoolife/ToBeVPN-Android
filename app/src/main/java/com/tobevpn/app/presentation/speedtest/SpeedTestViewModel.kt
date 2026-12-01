@@ -664,6 +664,8 @@ class SpeedTestViewModel @Inject constructor(
                 .sortedByDescending(SpeedTestHistoryEntry::timestampMillis)
                 .take(MAX_HISTORY_ENTRIES)
             persistHistory(updated)
+            // New Year: 10 tests in the history, "Speed demon".
+            com.tobevpn.app.newyear.NewYear.speedTestSaved(updated.size)
         }
     }
 

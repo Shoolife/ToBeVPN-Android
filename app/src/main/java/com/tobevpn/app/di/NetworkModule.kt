@@ -37,6 +37,15 @@ object NetworkModule {
             }
         }
 
+    // The server's time (the Date header of its answers), so the New Year
+    // countdown does not follow a phone clock moved by hand.
+    private val serverTimeInterceptor = Interceptor { chain ->
+        val response = chain.proceed(chain.request())
+        runCatching { response.headers.getDate("Date")?.time }.getOrNull()
+            ?.let { com.tobevpn.app.newyear.NewYear.learnServerTime(it) }
+        response
+    }
+
     private val userAgentInterceptor = Interceptor { chain ->
         val request = chain.request().newBuilder()
             .header("User-Agent", userAgent)
@@ -72,6 +81,7 @@ object NetworkModule {
             // network-level interceptors first matches OkHttp convention.
             .addInterceptor(FallbackInterceptor())
             .addInterceptor(userAgentInterceptor)
+            .addInterceptor(serverTimeInterceptor)
             .addInterceptor(loggingInterceptor)
             .build()
 
@@ -96,6 +106,7 @@ object NetworkModule {
             .addInterceptor(FallbackInterceptor())
             .addInterceptor(userAgentInterceptor)
             .addInterceptor(authInterceptor)
+            .addInterceptor(serverTimeInterceptor)
             .authenticator(authenticator)
             .addInterceptor(loggingInterceptor)
             .build()

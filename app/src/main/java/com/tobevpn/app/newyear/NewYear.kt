@@ -39,6 +39,14 @@ object NewYear {
     private const val KEY_DECOR = "decor"
     private const val KEY_WEAR = "wear"
     private const val KEY_OFFER = "offer_year"
+    private const val KEY_ACH_THIEF = "achievement_thief"
+    private const val KEY_ACH_THIEF_AT = "achievement_thief_at"
+    private const val KEY_ACH_SANTA = "achievement_santa"
+    private const val KEY_ACH_SANTA_AT = "achievement_santa_at"
+    private const val KEY_ACH_HAT = "achievement_hat"
+    private const val KEY_ACH_HAT_AT = "achievement_hat_at"
+    private const val KEY_ACH_SPEED = "achievement_speed"
+    private const val KEY_ACH_SPEED_AT = "achievement_speed_at"
     /** Where older builds kept the drifts between launches (now removed). */
     private const val KEY_DRIFTS = "drifts"
     private const val WINDOW_END_DAY_IN_JANUARY = 14
@@ -63,16 +71,52 @@ object NewYear {
         if (prefs != null) return
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        savedOffset = prefs?.getLong(KEY_OFFSET, 0L) ?: 0L
+        refreshAchievements()
         // Snow is no longer kept between launches, and blowing at the phone
         // is gone: drop what older builds saved for them.
         prefs?.edit()?.remove(KEY_DRIFTS)?.remove("breath")?.apply()
         refresh()
     }
 
+    // ---- The time, from the server, not the phone's clock: moving the clock
+    // must not change the countdown, the holidays or the offer. Each answer
+    // from the app's server carries its time (the Date header); it is tied
+    // to the monotonic clock (time since boot, which no clock change
+    // touches). Until the first answer after a restart, the last known
+    // difference from the phone's clock; never synced, the phone's clock.
+    private const val KEY_OFFSET = "server_offset"
+    @Volatile private var anchorServer = 0L
+    @Volatile private var anchorElapsed = 0L
+    @Volatile private var savedOffset = 0L
+
+    /** The server's time now (ms), as best known. */
+    fun nowMillis(): Long =
+        if (anchorElapsed != 0L) anchorServer + (android.os.SystemClock.elapsedRealtime() - anchorElapsed)
+        else System.currentTimeMillis() + savedOffset
+
+    fun nowCalendar(): Calendar = Calendar.getInstance().apply { timeInMillis = nowMillis() }
+
+    /** An answer from the app's server said it is `serverMillis` (its Date header). */
+    fun learnServerTime(serverMillis: Long) {
+        if (serverMillis <= 0L) return
+        anchorServer = serverMillis
+        anchorElapsed = android.os.SystemClock.elapsedRealtime()
+        val offset = serverMillis - System.currentTimeMillis()
+        if (kotlin.math.abs(offset - savedOffset) > 5_000L) {
+            val far = kotlin.math.abs(offset - savedOffset) > 60_000L
+            savedOffset = offset
+            prefs?.edit()?.putLong(KEY_OFFSET, offset)?.apply()
+            // The phone's clock was well off: whether it is the holidays
+            // may now read differently.
+            if (far) android.os.Handler(android.os.Looper.getMainLooper()).post { refresh() }
+        }
+    }
+
     /** Debug and fastDebug (smoothness checks) builds: as if December already. */
     private val preview get() = BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "fastDebug"
 
-    fun inWindow(now: Calendar = Calendar.getInstance()): Boolean {
+    fun inWindow(now: Calendar = nowCalendar()): Boolean {
         if (preview) return true
         val month = now.get(Calendar.MONTH)
         return month == Calendar.DECEMBER ||
@@ -80,7 +124,7 @@ object NewYear {
     }
 
     /** Midnight of the coming 1 January, local time. */
-    fun nextNewYear(now: Calendar = Calendar.getInstance()): Long {
+    fun nextNewYear(now: Calendar = nowCalendar()): Long {
         val c = Calendar.getInstance()
         c.clear()
         c.set(now.get(Calendar.YEAR) + 1, Calendar.JANUARY, 1, 0, 0, 0)
@@ -88,7 +132,7 @@ object NewYear {
     }
 
     /** Whole days left until the New Year, counting today. */
-    fun daysToNewYear(nowMillis: Long = System.currentTimeMillis()): Int =
+    fun daysToNewYear(nowMillis: Long = nowMillis()): Int =
         maxOf(1, Math.ceil((nextNewYear() - nowMillis) / 86_400_000.0).toInt())
 
     fun refresh() {
@@ -136,12 +180,88 @@ object NewYear {
      * signed-in user with a paid plan is offered the New Year mood once a
      * season. Not if it is already on or the offer has been answered.
      */
-    fun offerDue(paid: Boolean, now: Calendar = Calendar.getInstance()): Boolean {
+    fun offerDue(paid: Boolean, now: Calendar = nowCalendar()): Boolean {
         val p = prefs ?: return false
         if (!paid || state.value.enabled) return false
         if (!preview && now.get(Calendar.MONTH) != Calendar.DECEMBER) return false
         val year = Calendar.getInstance().apply { timeInMillis = nextNewYear(now) }.get(Calendar.YEAR)
         return p.getInt(KEY_OFFER, 0) != year
+    }
+
+    /**
+     * The achievement for scaring the thief off in Santa's workshop: true
+     * the first time (it is shown then), false once it is had.
+     */
+    fun unlockThiefAchievement(): Boolean {
+        val p = prefs ?: return false
+        if (p.getBoolean(KEY_ACH_THIEF, false)) return false
+        p.edit().putBoolean(KEY_ACH_THIEF, true).putLong(KEY_ACH_THIEF_AT, nowMillis()).apply()
+        refreshAchievements()
+        return true
+    }
+
+    /** An achievement the user has (earned at, ms; 0 when not known). */
+    data class Achievement(val id: String, val earnedAt: Long)
+
+    private val _achievements = MutableStateFlow<List<Achievement>>(emptyList())
+    /** The achievements had, for the badge on the account card and its list. */
+    val achievements: StateFlow<List<Achievement>> = _achievements.asStateFlow()
+
+    private fun refreshAchievements() {
+        val p = prefs ?: return
+        _achievements.value = buildList {
+            if (p.getBoolean(KEY_ACH_THIEF, false)) add(Achievement(ACHIEVEMENT_THIEF, p.getLong(KEY_ACH_THIEF_AT, 0L)))
+            if (p.getBoolean(KEY_ACH_SANTA, false)) add(Achievement(ACHIEVEMENT_SANTA, p.getLong(KEY_ACH_SANTA_AT, 0L)))
+            if (p.getBoolean(KEY_ACH_HAT, false)) add(Achievement(ACHIEVEMENT_HAT, p.getLong(KEY_ACH_HAT_AT, 0L)))
+            if (p.getBoolean(KEY_ACH_SPEED, false)) add(Achievement(ACHIEVEMENT_SPEED, p.getLong(KEY_ACH_SPEED_AT, 0L)))
+        }
+    }
+
+    const val ACHIEVEMENT_THIEF = "thief"
+    const val ACHIEVEMENT_SANTA = "santa"
+    const val ACHIEVEMENT_HAT = "hat"
+    const val ACHIEVEMENT_SPEED = "speed"
+
+    /** Speed tests in the history for "Speed demon". */
+    const val SPEED_TESTS_FOR_ACHIEVEMENT = 10
+
+    // An achievement earned away from its own screen (the speed tests): the
+    // app shows its card over whatever screen is open.
+    private val _justEarned = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val justEarned: StateFlow<String?> = _justEarned.asStateFlow()
+    fun earnedShown() {
+        _justEarned.value = null
+    }
+
+    /**
+     * A speed test saved, [tests] in the history now: at 10, during the New
+     * Year decor, "Speed demon" (the first time only; its card shown).
+     */
+    fun speedTestSaved(tests: Int) {
+        if (tests < SPEED_TESTS_FOR_ACHIEVEMENT || !_state.value.active) return
+        val p = prefs ?: return
+        if (p.getBoolean(KEY_ACH_SPEED, false)) return
+        p.edit().putBoolean(KEY_ACH_SPEED, true).putLong(KEY_ACH_SPEED_AT, nowMillis()).apply()
+        refreshAchievements()
+        _justEarned.value = ACHIEVEMENT_SPEED
+    }
+
+    /** Pulled the hat off the logo in About (a hand put it back): true the first time. */
+    fun unlockHatAchievement(): Boolean {
+        val p = prefs ?: return false
+        if (p.getBoolean(KEY_ACH_HAT, false)) return false
+        p.edit().putBoolean(KEY_ACH_HAT, true).putLong(KEY_ACH_HAT_AT, nowMillis()).apply()
+        refreshAchievements()
+        return true
+    }
+
+    /** Found Santa (tapped him in the achievements' window: he winks): true the first time. */
+    fun unlockSantaAchievement(): Boolean {
+        val p = prefs ?: return false
+        if (p.getBoolean(KEY_ACH_SANTA, false)) return false
+        p.edit().putBoolean(KEY_ACH_SANTA, true).putLong(KEY_ACH_SANTA_AT, nowMillis()).apply()
+        refreshAchievements()
+        return true
     }
 
     fun markOfferAnswered() {
