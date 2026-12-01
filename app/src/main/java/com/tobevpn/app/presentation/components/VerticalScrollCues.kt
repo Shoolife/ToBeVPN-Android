@@ -230,14 +230,18 @@ private val EDGE_ARROW_INSET = 2.dp
  * edge that has more of it, and a small arrow shows there. One modifier, so
  * any scrolling column gets the same cues as the lists that have them.
  */
-internal fun Modifier.verticalScrollWithCues(state: ScrollState): Modifier = composed {
+internal fun Modifier.verticalScrollWithCues(
+    state: ScrollState,
+    /** Null: the platform's own (Android's stretch). */
+    overscroll: androidx.compose.foundation.OverscrollEffect? = null,
+): Modifier = composed {
     // Read while drawing only: scrolling redraws, it does not recompose.
     val top = state.startEdgeFadeState(enabled = true, fadeLength = EDGE_FADE_LENGTH)
     val bottom = state.endEdgeFadeState(enabled = true, fadeLength = EDGE_FADE_LENGTH)
     this
         .edgeArrows({ top.value }, { bottom.value })
         .verticalFadingEdges({ top.value }, { bottom.value }, EDGE_FADE_LENGTH)
-        .verticalScroll(state)
+        .then(if (overscroll != null) Modifier.verticalScroll(state, overscroll) else Modifier.verticalScroll(state))
 }
 
 /** The same cues for a lazy list; put it on the list's modifier with its [state]. */

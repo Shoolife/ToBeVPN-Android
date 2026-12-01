@@ -55,6 +55,18 @@ import kotlin.random.Random
 
 /** Where the cards and the power button are, for the snow to lie on. */
 class SnowSurfaces {
+    /**
+     * The drifts on the cards and the button are drawn by SnowPilesLayer,
+     * inside Home's scrolling content, so Android's stretch (pulling past
+     * the end) stretches them with the cards. Set by the overlay.
+     */
+    internal var drawInnerPiles: ((Ctx) -> Unit)? = null
+    internal var innerAttached = false
+    internal val frame = androidx.compose.runtime.mutableLongStateOf(0L)
+    internal var overlayOriginX = 0f
+    internal var overlayOriginY = 0f
+    internal var density = 1f
+
     internal val ledges = sortedMapOf<Int, Pair<ComposeRect, Float>>() // order -> bounds (root px), corner radius (px)
     internal var dome: ComposeRect? = null
     /** The button's own scale now (it shrinks when pressed and connecting). */
@@ -81,6 +93,76 @@ fun Modifier.snowDome(scale: () -> Float = { 1f }): Modifier = composed {
     surfaces.domeScale = scale
     DisposableEffect(Unit) { onDispose { surfaces.dome = null } }
     onGloballyPositioned { surfaces.dome = it.boundsInRoot() }
+}
+
+/** How far Home has been pulled past its end (px) since the last frame: its snow crumbles. */
+object SnowPull {
+    @Volatile internal var pending = 0f
+}
+
+/**
+ * The platform's overscroll (Android's stretch), as is, telling the snow
+ * how hard it is being pulled.
+ */
+class SnowAwareOverscroll(private val inner: androidx.compose.foundation.OverscrollEffect) :
+    androidx.compose.foundation.OverscrollEffect {
+    override fun applyToScroll(
+        delta: Offset,
+        source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+        performScroll: (Offset) -> Offset,
+    ): Offset = inner.applyToScroll(delta, source) { wanted ->
+        val done = performScroll(wanted)
+        // Only pulled down past the top (the finger moving down): the cards
+        // drop and their snow crumbles; pulling up past the bottom does not.
+        val left = wanted.y - done.y
+        if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && left > 0f) {
+            SnowPull.pending += left
+        }
+        done
+    }
+
+    override suspend fun applyToFling(velocity: androidx.compose.ui.unit.Velocity, performFling: suspend (androidx.compose.ui.unit.Velocity) -> androidx.compose.ui.unit.Velocity) =
+        inner.applyToFling(velocity, performFling)
+
+    override val isInProgress: Boolean get() = inner.isInProgress
+    override val node: androidx.compose.ui.node.DelegatableNode get() = inner.node
+}
+
+@Composable
+fun rememberSnowAwareOverscroll(): androidx.compose.foundation.OverscrollEffect? {
+    val inner = androidx.compose.foundation.rememberOverscrollEffect() ?: return null
+    return remember(inner) { SnowAwareOverscroll(inner) }
+}
+
+/**
+ * The drifts on Home's cards and button, drawn inside its scrolling content
+ * (over it, on its own layer): stretched with the cards when the page is
+ * pulled past its end.
+ */
+@Composable
+fun SnowPilesLayer(modifier: Modifier = Modifier) {
+    val surfaces = LocalSnowSurfaces.current ?: return
+    DisposableEffect(surfaces) {
+        surfaces.innerAttached = true
+        onDispose { surfaces.innerAttached = false }
+    }
+    var origin by remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
+    Canvas(
+        modifier = modifier
+            .graphicsLayer()
+            .onGloballyPositioned { origin = it.positionInRoot() },
+    ) {
+        surfaces.frame.longValue
+        val draw = surfaces.drawInnerPiles ?: return@Canvas
+        drawIntoCanvas { canvas ->
+            val native = canvas.nativeCanvas
+            native.save()
+            native.translate(surfaces.overlayOriginX - origin.x, surfaces.overlayOriginY - origin.y)
+            native.scale(surfaces.density, surfaces.density)
+            draw(Ctx(native))
+            native.restore()
+        }
+    }
 }
 
 /** The power button was pressed: its snow cap is shaken off (next frame). */
@@ -129,6 +211,8 @@ fun Modifier.snowPointer(): Modifier = pointerInput(Unit) {
         }
     }
 }
+
+internal enum class PileSet { ALL, FLOOR, RAISED }
 
 /** The running simulation, shared across visits to Home. */
 private object SnowHost {
@@ -216,6 +300,7 @@ fun NewYearSnowOverlay(surfaces: SnowSurfaces, dark: Boolean, state: NewYear.Sta
             }
         }
         holder.ready = true
+        surfaces.drawInnerPiles = { c -> if (holder.ready) holder.drawPiles(c, sprite, PileSet.RAISED) }
         if (starting) {
             launch { appear.animateTo(1f, tween(APPEAR_MS, easing = LinearOutSlowInEasing)) }
         }
@@ -248,9 +333,21 @@ fun NewYearSnowOverlay(surfaces: SnowSurfaces, dark: Boolean, state: NewYear.Sta
                     SnowJolt.pending = false
                     SnowNative.shake(0, 0.9f)
                 }
+                // Pulled past its end (Android's stretch): the cards' and the
+                // button's snow crumbles, the more the harder it is pulled.
+                val pulled = SnowPull.pending / density
+                SnowPull.pending = 0f
+                if (pulled > 0.2f) {
+                    val share = minOf(0.25f, pulled / 250f)
+                    for (slot in 0 until holder.surfaceCount) if (slot != 1) SnowNative.crumble(slot, share)
+                }
                 if (state.snow) SnowNative.step(dt)
                 holder.read()
                 holder.frameDt = dt
+                surfaces.overlayOriginX = holder.originX
+                surfaces.overlayOriginY = holder.originY
+                surfaces.density = density
+                surfaces.frame.longValue = now
                 frame = now
             }
         }
@@ -277,7 +374,9 @@ fun NewYearSnowOverlay(surfaces: SnowSurfaces, dark: Boolean, state: NewYear.Sta
             native.scale(density, density)
             val c = Ctx(native)
             if (state.snow && holder.ready) {
-                holder.drawPiles(c, sprite)
+                // The cards' and the button's drifts: in Home's content when
+                // it hosts them (they stretch with it); the bottom one here.
+                holder.drawPiles(c, sprite, if (surfaces.innerAttached) PileSet.FLOOR else PileSet.ALL)
                 holder.drawFlakes(native, sprite)
                 holder.drawConvoy(c)
             } else if (state.snow && !splashDone && !splashExiting) {
@@ -331,6 +430,9 @@ private fun makeLightSprite(): Bitmap {
 private class OverlayHolder {
     /** The theme: the light one draws snow with blue shading instead of black. */
     var dark = true
+    /** Where each card's top was last frame (dp): it moved, it was scrolled. */
+    private val lastTops = HashMap<Int, Float>()
+
     /** Whether the power button's top is bare (no hat on it) for snow to lie on. */
     @Volatile var domeTakesSnow = true
     /** The physics is set up and caught up: the frame loop and drawing may use it. */
@@ -417,16 +519,23 @@ private class OverlayHolder {
         }
         SnowNative.surface(1, 2, 0f, simH, simW, 22f, 0f)
         var slot = 2
+        var scrolled = false
         for ((_, entry) in surfaces.ledges) {
             val (r, radius) = entry
             val top = (r.top - oy) / density
             if (r.width <= 0 || top < 0 || top > simH) {
                 SnowNative.surfaceHide(slot)
             } else {
+                // Scrolled (the card moved, nothing pulled past the end): the
+                // snow rides along, none shaken off.
+                val was = lastTops[slot]
+                if (was != null && kotlin.math.abs(top - was) > 0.1f) scrolled = true
+                lastTops[slot] = top
                 SnowNative.surface(slot, 0, (r.left - ox) / density, top, r.width / density, 12f, radius / density)
             }
             slot += 1
         }
+        if (scrolled) SnowNative.calm(0.25f)
         surfaceCount = slot
         SnowNative.surfaceCount(slot)
     }
@@ -495,8 +604,10 @@ private class OverlayHolder {
         c.restore()
     }
 
-    fun drawPiles(c: Ctx, sprite: Bitmap) {
+    fun drawPiles(c: Ctx, sprite: Bitmap, set: PileSet = PileSet.ALL) {
         for (s in 0 until surfaceCount) {
+            if (set == PileSet.FLOOR && s != 1) continue
+            if (set == PileSet.RAISED && s == 1) continue
             val count = pileCounts[s] ?: 0
             if (count < 2) continue
             val cells = piles[s] ?: continue

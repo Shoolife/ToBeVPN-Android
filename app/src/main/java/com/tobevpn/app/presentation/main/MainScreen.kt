@@ -665,13 +665,22 @@ fun MainScreen(
                 }
             }
         } else {
+        // Android's stretch when pulled past its end, the New Year snow told
+        // how hard (it crumbles); the drifts on the cards and the button are
+        // drawn inside the content (SnowPilesLayer), so they stretch with it.
+        val homeOverscroll = com.tobevpn.app.newyear.rememberSnowAwareOverscroll()
         Column(
             modifier = Modifier
                 .widthIn(max = pageMaxWidth)
                 .fillMaxSize()
-                .verticalScrollWithCues(rememberScrollState()),
+                .verticalScrollWithCues(rememberScrollState(), overscroll = homeOverscroll),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+          Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
             if (showTemporaryAccessBanner) {
                 TemporaryAccessBanner(
                     onClick = { showTemporaryAccessDialog = true },
@@ -753,6 +762,11 @@ fun MainScreen(
             )
 
             Spacer(modifier = Modifier.height(24.dp))
+        }
+            if (newYear.active && newYear.snow) {
+                com.tobevpn.app.newyear.SnowPilesLayer(Modifier.matchParentSize())
+            }
+          }
         }
         if (paymentSuccessVisible) {
             Box(

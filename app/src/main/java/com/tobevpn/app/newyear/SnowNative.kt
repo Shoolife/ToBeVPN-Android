@@ -19,6 +19,8 @@ object SnowNative {
     /** Where "down" is on the screen: across and down, each about −1…1; face: 1 face up, −1 face down. */
     @JvmStatic external fun tilt(across: Float, down: Float, face: Float)
     /** Someone blowing: from (x, y) in screen units (may be off screen), strength 0…1. */
+    /** A surface shaken gently: `share` (0…1) of its snow crumbles off its front and falls. */
+    @JvmStatic external fun crumble(index: Int, share: Float)
     /** A surface jolted: `share` (0…1) of its snow jumps off. */
     @JvmStatic external fun shake(index: Int, share: Float)
     @JvmStatic external fun blow(x: Float, y: Float, strength: Float)

@@ -656,6 +656,7 @@ impl Sim {
                 bucket = 0.0;
             }
         }
+        let mut spilled: Vec<(f32, f32, f32)> = Vec::new();
         let s = &mut self.surfaces[index];
         if s.shape != shape {
             // Another kind of surface in this slot: not its snow.
@@ -664,11 +665,45 @@ impl Sim {
         if s.heights.len() != count {
             let old = core::mem::take(&mut s.heights);
             s.heights = vec![0.0; count];
-            if !old.is_empty() {
-                // Resized: stretch the drift to the new width.
+            if !old.is_empty() && shape == Shape::Dome {
+                // The button grows and shrinks as it is pressed: its cap
+                // follows it.
                 for (i, h) in s.heights.iter_mut().enumerate() {
                     let j = i * old.len() / count;
                     *h = old[j.min(old.len() - 1)];
+                }
+            } else if !old.is_empty() {
+                // A card made wider or narrower (the window resized): the
+                // snow stays where it lies, riding with the card's edge that
+                // moved least; what is no longer over the card drops off
+                // its end, and new width starts bare.
+                let old_left = s.left;
+                let old_right = old_left + old.len() as f32 * CELL;
+                let new_right = left + count as f32 * CELL;
+                let (dl, dr) = (left - old_left, new_right - old_right);
+                let shift = if dl.abs() <= dr.abs() { dl } else { dr };
+                let mut gathered = 0.0;
+                let mut gathered_x = 0.0;
+                for (i, &h) in old.iter().enumerate() {
+                    if h <= 0.0 {
+                        continue;
+                    }
+                    let x = old_left + (i as f32 + 0.5) * CELL + shift;
+                    let j = ((x - left) / CELL).floor();
+                    if j >= 0.0 && (j as usize) < count {
+                        let cell = &mut s.heights[j as usize];
+                        *cell = cell.max(h);
+                    } else {
+                        gathered += h;
+                        gathered_x = x;
+                        if gathered > 1.0 {
+                            spilled.push((gathered_x, b, gathered));
+                            gathered = 0.0;
+                        }
+                    }
+                }
+                if gathered > 0.05 {
+                    spilled.push((gathered_x, b, gathered));
                 }
             }
         }
@@ -680,6 +715,10 @@ impl Sim {
         s.max_height = max_height;
         s.radius = radius;
         s.live = true;
+        // What hung over the end falls.
+        for (x, y, amount) in spilled {
+            self.drop_off_front(x, y, amount);
+        }
     }
 
     fn step(&mut self, dt: f32) {
@@ -1871,13 +1910,15 @@ pub extern "C" fn snow_surface(index: u32, shape: u32, a: f32, b: f32, c: f32, m
     }
 }
 
-/// Surfaces from `count` on are gone (their snow with them).
+/// Surfaces from `count` on are out of sight (their snow kept for them).
 #[no_mangle]
 pub extern "C" fn snow_surface_count(count: u32) {
+    // Out of sight, not gone: a screen coming back draws its cards over a
+    // few frames, and a card missing for a moment must find its snow again
+    // (it was wiped, and Home came back with bare cards).
     let s = sim();
     for surface in s.surfaces.iter_mut().skip(count as usize) {
         surface.live = false;
-        surface.heights.iter_mut().for_each(|h| *h = 0.0);
     }
 }
 
@@ -2128,6 +2169,25 @@ pub extern "C" fn snow_surface_hide(index: u32) {
 }
 
 /// For the next `seconds`, moving surfaces don't shake their snow off.
+/// A surface shaken gently (a card stretched as the page is pulled past its
+/// end): `share` (0…1) of its snow crumbles off its front edge and falls.
+#[no_mangle]
+pub extern "C" fn snow_crumble(index: u32, share: f32) {
+    let share = if share.is_finite() { share.clamp(0.0, 1.0) } else { 0.0 };
+    let s = sim();
+    if let Some(surface) = s.surfaces.get_mut(index as usize) {
+        if !surface.live || surface.shape == Shape::Floor {
+            return;
+        }
+        let n = surface.heights.len();
+        for i in 0..n {
+            let take = surface.heights[i] * share;
+            surface.heights[i] -= take;
+            surface.crumbs[(i / 4).min(63)] += take;
+        }
+    }
+}
+
 /// A surface jolted: `share` (0…1) of its snow jumps off.
 #[no_mangle]
 pub extern "C" fn snow_shake(index: u32, share: f32) {
@@ -2274,6 +2334,10 @@ mod android {
     #[no_mangle]
     pub extern "system" fn Java_com_tobevpn_app_newyear_SnowNative_step(_: JNIEnv, _: JClass, dt: jfloat) {
         snow_step(dt);
+    }
+    #[no_mangle]
+    pub extern "system" fn Java_com_tobevpn_app_newyear_SnowNative_crumble(_: JNIEnv, _: JClass, index: jint, share: jfloat) {
+        snow_crumble(index.max(0) as u32, share);
     }
     #[no_mangle]
     pub extern "system" fn Java_com_tobevpn_app_newyear_SnowNative_shake(_: JNIEnv, _: JClass, index: jint, share: jfloat) {
