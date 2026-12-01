@@ -36,6 +36,9 @@ object PersonalizationRoute
 object DisplayScaleTextRoute
 
 @Serializable
+object NewYearDecorRoute
+
+@Serializable
 object ServerListViewRoute
 
 @Serializable

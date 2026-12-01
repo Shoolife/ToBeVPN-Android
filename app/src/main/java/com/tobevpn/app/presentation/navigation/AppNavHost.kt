@@ -249,6 +249,9 @@ fun AppNavHost(
                     onNavigateToDisplayScaleText = {
                         navController.navigateSingleTop(DisplayScaleTextRoute)
                     },
+                    onNavigateToNewYear = {
+                        navController.navigateSingleTop(NewYearDecorRoute)
+                    },
                     onNavigateToServerListView = {
                         navController.navigateSingleTop(ServerListViewRoute)
                     },
@@ -260,6 +263,11 @@ fun AppNavHost(
                 ServerListViewScreen(
                     onBack = { navController.popBackStackOrRecover(startDestination) },
                     viewModel = hiltViewModel<SettingsViewModel>(parentEntry),
+                )
+            }
+            screen<NewYearDecorRoute> {
+                com.tobevpn.app.presentation.settings.NewYearDecorScreen(
+                    onBack = { navController.popBackStackOrRecover(startDestination) },
                 )
             }
             screen<DisplayScaleTextRoute> { entry ->

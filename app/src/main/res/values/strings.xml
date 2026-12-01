@@ -848,12 +848,19 @@
     <string name="router_status_supported">ToBeVPN can be installed on this router without reflashing it: the VPN will cover every device at home.</string>
     <string name="router_status_openwrt_unverified">An OpenWrt router: ToBeVPN can be installed if it has an ARM64 or ARMv7 CPU and enough memory. This is checked when connecting.</string>
     <string name="router_status_unknown">The router model could not be identified. OpenWrt routers are supported for now.</string>
-    <string name="router_status_keenetic">You have a Keenetic router. We are preparing whole-home VPN for it — no reflashing needed. For now, ToBeVPN installs only on OpenWrt routers.</string>
-    <string name="router_card_keenetic">Keenetic — support is coming soon</string>
-    <string name="router_keenetic_test_title">Want to try it first?</string>
-    <string name="router_keenetic_test_description">We are looking for Keenetic owners to help test VPN on the router before release. Message us and we will tell you what to do.</string>
-    <string name="keenetic_offer_title">You have a Keenetic router</string>
-    <string name="keenetic_offer_text">We are preparing whole-home VPN for Keenetic routers — no reflashing needed. Want to try it first?</string>
+    <string name="router_status_keenetic">You have a Keenetic/Netcraze router. We are preparing whole-home VPN for it — no reflashing needed. For now, ToBeVPN installs only on OpenWrt routers.</string>
+    <string name="router_card_keenetic">Keenetic/Netcraze — support is coming soon</string>
+    <string name="router_keenetic_check_title">Will your Keenetic/Netcraze work?</string>
+    <string name="router_keenetic_check_hint">The model number is on the label under the router, in the “Model” line, e.g. KN-1012 or NC-1012.</string>
+    <string name="router_keenetic_model_label">Router model</string>
+    <string name="router_keenetic_supported_title">%1$s will work</string>
+    <string name="router_keenetic_supported_text">We are looking for Keenetic/Netcraze owners to help test whole-home VPN before release. Message us and we will tell you what to do. You will need a USB flash drive.</string>
+    <string name="router_keenetic_supported_slow_text">VPN will run on it, though slower than on more powerful models. We are looking for Keenetic/Netcraze owners to help test it before release. Message us and we will tell you what to do. You will need a USB flash drive.</string>
+    <string name="router_keenetic_unsupported_title">%1$s is not supported yet</string>
+    <string name="router_keenetic_unsupported_text">Message our support and we will look into your model.</string>
+    <string name="router_keenetic_model_copied">Model copied — paste it into your message</string>
+    <string name="keenetic_offer_title">You have a Keenetic/Netcraze router</string>
+    <string name="keenetic_offer_text">We are preparing whole-home VPN for Keenetic/Netcraze routers — no reflashing needed. Want to try it first?</string>
     <string name="keenetic_offer_open">Learn more</string>
     <string name="keenetic_offer_later">Not now</string>
     <string name="pause_at_home_title">Pause VPN on the router\'s network</string>
@@ -980,4 +987,40 @@
     <string name="notification_back_to_feed">To notifications</string>
     <string name="notification_open_plans">Open plans</string>
     <string name="notification_link_failed">No app to open the link</string>
+    <!-- New Year decor -->
+    <plurals name="newyear_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="newyear_offer_title">
+        <item quantity="one">%d day to the New Year</item>
+        <item quantity="other">%d days to the New Year</item>
+    </plurals>
+    <string name="newyear_offer_text">Turn on the New Year mood?</string>
+    <string name="newyear_offer_accept">Turn on</string>
+    <string name="newyear_offer_later">Not now</string>
+    <string name="newyear_decor_title">New Year decor</string>
+    <string name="newyear_decor_description">Snow, a garland on the name and the button\'s outfit</string>
+    <string name="newyear_part_snow">Snow</string>
+    <string name="newyear_part_snow_description">Snowfall, drifts and the snow loader</string>
+    <string name="newyear_part_logo">Garland on the name</string>
+    <string name="newyear_part_logo_description">The name in the top bar with lights</string>
+    <string name="newyear_part_outfit">Button outfit</string>
+    <string name="newyear_part_outfit_description">A scarf or a hat on the power button, and a hat on the logo</string>
+    <string name="newyear_wear_title">On the button</string>
+    <string name="newyear_wear_scarf">Scarf</string>
+    <string name="newyear_wear_hat">Knitted hat</string>
+    <string name="newyear_wear_furhat">Fur hat</string>
+    <string name="santa_workshop_title">Santa\'s workshop</string>
+    <string name="santa_workshop_ready">Presents for ToBeVPN users are %1$d%% ready</string>
+    <string name="santa_workshop_text">Santa is already wrapping the presents. Look in here at the New Year: a surprise will be waiting for you.</string>
+    <string name="santa_workshop_thief">Don\'t let your presents be stolen! The thief goes after anyone online without protection. With ToBeVPN on he can\'t make you out: encrypted traffic looks to him like nothing but a snowstorm.</string>
+    <string name="santa_workshop_close">Can\'t wait</string>
+    <string name="newyear_parts_title">What to show</string>
+    <string name="newyear_part_frost">Frost on blocks</string>
+    <string name="newyear_part_frost_description">Frost creeping in at the edges of cards and windows</string>
+    <string name="newyear_part_countdown">New Year countdown</string>
+    <string name="newyear_part_countdown_description">Days to the holiday in the top bar, and Santa\'s workshop</string>
+    <string name="newyear_part_splash">Snow globe on the splash</string>
+    <string name="newyear_part_splash_description">The shield in a snow globe when the app starts</string>
 </resources>

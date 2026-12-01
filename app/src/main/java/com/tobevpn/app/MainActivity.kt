@@ -98,6 +98,11 @@ class MainActivity : AppCompatActivity() {
     private val onboardingPreviewRequests = MutableStateFlow(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Phones: portrait only. Tablets and unfolded foldables (600 dp and
+        // wider on the short side) keep turning with the device.
+        if (resources.configuration.smallestScreenWidthDp < 600) {
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         val systemSplash = installSplashScreen()
         super.onCreate(savedInstanceState)
         SafeDiagnostics.trace(
@@ -158,6 +163,15 @@ class MainActivity : AppCompatActivity() {
             ) {}
             var showStartupSplash by rememberSaveable {
                 mutableStateOf(savedInstanceState == null)
+            }
+            // The New Year mood just turned on: the splash again, in its globe.
+            val newYearReplay by com.tobevpn.app.newyear.NewYear.replaySplash.collectAsStateWithLifecycle()
+            var newYearReplaySeen by rememberSaveable { mutableStateOf(newYearReplay) }
+            LaunchedEffect(newYearReplay) {
+                if (newYearReplay != newYearReplaySeen) {
+                    newYearReplaySeen = newYearReplay
+                    showStartupSplash = true
+                }
             }
 
             LaunchedEffect(notificationPermissionPrompted) {

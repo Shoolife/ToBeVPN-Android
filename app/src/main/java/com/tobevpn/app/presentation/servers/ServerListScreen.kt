@@ -50,7 +50,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.app.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -656,6 +656,9 @@ fun ServerListScreen(
                                             "automatic-standard"
                                         },
                                     ) {
+                                        androidx.compose.runtime.CompositionLocalProvider(
+                                            com.tobevpn.app.newyear.LocalFrostKey provides "automatic",
+                                        ) {
                                         AutomaticServerItem(
                                             // AUTO is a global mode, while its
                                             // source belongs to one tab. Keep
@@ -691,12 +694,18 @@ fun ServerListScreen(
                                                 }
                                             },
                                         )
+                                        }
                                     }
                                     items(
                                         displayedServers,
                                         key = { serverListItemKey(it) },
                                     ) { server ->
                                         val selectable = server.isSelectable
+                                        // The server's frost is its own, whatever row it lands
+                                        // in: by its name (its address and keys may change).
+                                        androidx.compose.runtime.CompositionLocalProvider(
+                                            com.tobevpn.app.newyear.LocalFrostKey provides "server:" + server.name,
+                                        ) {
                                         ServerItem(
                                             server = server,
                                             selected = !automaticServerSelection && selectable && isSelectedServer(
@@ -736,6 +745,7 @@ fun ServerListScreen(
                                                 }
                                             },
                                         )
+                                        }
                                     }
                                     item(key = "scroll-end-spacer") {
                                         Spacer(modifier = Modifier.height(16.dp))

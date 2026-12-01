@@ -1,5 +1,7 @@
 package com.tobevpn.app.presentation.settings
 
+import com.tobevpn.app.newyear.newYearFrost
+import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
@@ -178,7 +180,9 @@ fun ServerListViewScreen(
 
                     SectionLabel(stringResource(R.string.server_list_view_lines))
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .newYearFrost(18.dp, 1201, com.tobevpn.app.newyear.frostDark(), behind = false),
                         shape = RoundedCornerShape(18.dp),
                         color = groupColor(),
                     ) {
@@ -239,7 +243,9 @@ fun ServerListViewScreen(
 private fun PreviewBlock(view: ServerListView, preset: ServerListPreset?) {
     val server = previewServer()
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .newYearFrost(18.dp, 1202, com.tobevpn.app.newyear.frostDark(), behind = false),
         shape = RoundedCornerShape(18.dp),
         color = groupColor(),
     ) {
@@ -318,6 +324,7 @@ private fun PresetTile(
     Surface(
         modifier = modifier
             .clip(shape)
+            .newYearFrost(shape, currentCompositeKeyHash, com.tobevpn.app.newyear.frostDark(), behind = false)
             .clickable(onClick = onClick),
         shape = shape,
         color = if (selected) VpnGreen.copy(alpha = 0.12f) else groupColor(),

@@ -22,3 +22,4 @@ keystore.properties
 
 # Firebase project config (read by app/build.gradle.kts)
 app/google-services.json
+snow/target/

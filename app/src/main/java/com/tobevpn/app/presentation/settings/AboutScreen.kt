@@ -1,5 +1,11 @@
 package com.tobevpn.app.presentation.settings
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.nativeCanvas
 import android.content.Intent
 import android.net.Uri
 import android.text.format.Formatter
@@ -41,7 +47,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.app.newyear.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -206,12 +212,55 @@ fun AboutScreen(
                 .verticalScrollWithCues(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
+            // New Year: the logo wears the fur hat, tilted on its top right
+            // (as on the desktop), with room above for it.
+            val newYearHat = com.tobevpn.app.newyear.NewYear.state.collectAsStateWithLifecycle().value.let { it.active && it.outfit }
+            val hat = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.ny_furhat)
+            Spacer(modifier = Modifier.height(if (newYearHat) 48.dp else 24.dp))
             Image(
                 painter = painterResource(R.drawable.onboarding_logo),
                 contentDescription = null,
                 modifier = Modifier
                     .size(88.dp)
+                    .drawWithContent {
+                        drawContent()
+                        if (newYearHat) {
+                            val w = size.width * 0.94f
+                            val left = size.width * 0.255f
+                            val top = -size.height * 0.22f
+                            val pivot = androidx.compose.ui.geometry.Offset(left + w / 2, top + w / 2)
+                            val bitmap = hat.asAndroidBitmap()
+                            val dst = android.graphics.RectF(left, top, left + w, top + w)
+                            // Its shadow (as the desktop: drop-shadow(-1px 4px 4px
+                            // rgba(0,0,0,0.5))) falls only on the shield it is worn
+                            // on: drawn in a layer, then kept only where the logo is.
+                            drawIntoCanvas { canvas ->
+                                val native = canvas.nativeCanvas
+                                native.saveLayer(0f, 0f, size.width, size.height, null)
+                                rotate(8f, pivot = pivot) {
+                                    drawIntoCanvas { rotated ->
+                                        com.tobevpn.app.newyear.SpriteShadow.draw(
+                                            rotated.nativeCanvas, bitmap, dst,
+                                            -1.dp.toPx(), 4.dp.toPx(), 4.dp.toPx(), 0.5f,
+                                        )
+                                    }
+                                }
+                                val mask = android.graphics.Paint().apply {
+                                    xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+                                }
+                                native.saveLayer(0f, 0f, size.width, size.height, mask)
+                                drawContent()
+                                native.restore()
+                                native.restore()
+                            }
+                            rotate(8f, pivot = pivot) {
+                                drawIntoCanvas { canvas ->
+                                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+                                    canvas.nativeCanvas.drawBitmap(bitmap, null, dst, paint)
+                                }
+                            }
+                        }
+                    }
                     .pointerInput(viewModel) {
                         detectTapGestures(
                             onPress = {

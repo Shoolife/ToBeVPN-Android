@@ -23,7 +23,8 @@
 
     <!-- ML Kit's QR scanner activity is pinned to portrait, which makes the
          portrait screen an implied requirement; Google Play then hides the
-         app from fixed-landscape devices. The app works in any orientation. -->
+         app from fixed-landscape devices. Phones are kept in portrait by
+         MainActivity itself; tablets and unfolded foldables turn freely. -->
     <uses-feature
         android:name="android.hardware.screen.portrait"
         android:required="false" />

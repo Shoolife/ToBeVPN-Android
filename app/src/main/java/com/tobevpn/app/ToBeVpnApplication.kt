@@ -56,6 +56,7 @@ class ToBeVpnApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         System.loadLibrary("sqlcipher")
+        com.tobevpn.app.newyear.NewYear.init(this)
         SafeDiagnostics.installSink(
             value = diagnosticLogManager::record,
             isDetailedLoggingEnabled = diagnosticLogManager::isCollectionActive,

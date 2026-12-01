@@ -1,5 +1,19 @@
 package com.tobevpn.app.presentation.main
 
+import com.tobevpn.app.newyear.GarlandPart
+import com.tobevpn.app.newyear.LocalSnowSurfaces
+import com.tobevpn.app.newyear.NewYear
+import com.tobevpn.app.newyear.NewYearCountdown
+import com.tobevpn.app.newyear.NewYearOfferDialog
+import com.tobevpn.app.newyear.NewYearSnowOverlay
+import com.tobevpn.app.newyear.SantaWorkshopDialog
+import com.tobevpn.app.newyear.SnowSurfaces
+import com.tobevpn.app.newyear.newYearGarland
+import com.tobevpn.app.newyear.newYearOutfit
+import com.tobevpn.app.newyear.snowDome
+import com.tobevpn.app.newyear.snowLedge
+import com.tobevpn.app.newyear.snowPointer
+import androidx.compose.ui.graphics.luminance
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -71,7 +85,7 @@ import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.app.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -360,7 +374,23 @@ fun MainScreen(
         onConnectClick()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // New Year: snow, the button's outfit, the garland, the countdown.
+    val newYear by NewYear.state.collectAsStateWithLifecycle()
+    val snowSurfaces = remember { SnowSurfaces() }
+    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    var newYearOffer by remember { mutableStateOf(false) }
+    var santaWorkshop by remember { mutableStateOf(false) }
+    val paidPlan = (authState as? AuthState.Authenticated)?.plan.let { it == UserPlan.PAID || it == UserPlan.ADMIN }
+    LaunchedEffect(paidPlan, newYear.enabled) {
+        // From 00:00 on 1 December, checked each minute.
+        while (true) {
+            newYearOffer = NewYear.offerDue(paidPlan)
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
+
+    CompositionLocalProvider(LocalSnowSurfaces provides snowSurfaces) {
+    Box(modifier = Modifier.fillMaxSize().then(if (newYear.active) Modifier.snowPointer() else Modifier)) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -372,12 +402,15 @@ fun MainScreen(
                     // line up the bottom edges of the bounding boxes
                     // instead, leaving the small text floating noticeably
                     // above the baseline of the bold word.
-                    Row {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.weight(1f)) {
                         Text(
                             "ToBeVPN",
                             style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge),
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.alignByBaseline(),
+                            modifier = Modifier
+                                .alignByBaseline()
+                                .newYearGarland(newYear.active && newYear.logo, GarlandPart.TITLE, darkTheme),
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -390,13 +423,18 @@ fun MainScreen(
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(1f, fill = false)
                                 .alignByBaseline()
-                                .padding(start = 8.dp),
+                                .padding(start = 8.dp)
+                                .newYearGarland(newYear.active && newYear.logo, GarlandPart.PARTNER, darkTheme),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    if (newYear.active && newYear.countdown) {
+                        NewYearCountdown(onClick = { santaWorkshop = true })
+                    }
                     }
                 },
                 actions = {
@@ -641,7 +679,7 @@ fun MainScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(84.dp))
 
             // Connect button
             ConnectButtonLarge(
@@ -738,6 +776,11 @@ fun MainScreen(
             },
             onDismiss = { showTemporaryAccessDialog = false },
         )
+            // Over everything on Home: the snow, the drifts, the button's outfit.
+        if (newYear.active && (newYear.snow || newYear.outfit)) {
+            NewYearSnowOverlay(surfaces = snowSurfaces, dark = darkTheme, state = newYear)
+        }
+    }
     }
 
     AnimatedVisibility(
@@ -777,6 +820,20 @@ fun MainScreen(
         onDismiss = viewModel::dismissKeeneticOffer,
     )
 
+    NewYearOfferDialog(
+        visible = newYearOffer && splashDone && !showBlockedDialog,
+        onAccept = {
+            newYearOffer = false
+            NewYear.acceptOffer()
+            viewModel.setDarkThemeForNewYear()
+        },
+        onDismiss = {
+            newYearOffer = false
+            NewYear.markOfferAnswered()
+        },
+    )
+    if (santaWorkshop) SantaWorkshopDialog(onDismiss = { santaWorkshop = false })
+
     if (showSubscriptionSheet) {
         SubscriptionBottomSheet(
             authState = authState,
@@ -813,29 +870,39 @@ private fun HomeDetailsCards(
     onBlockedClick: () -> Unit,
     onOpenSubscription: () -> Unit,
 ) {
-    ServerSelectorCard(
-        server = if (subscriptionUsageBlocked) null else currentServer,
-        onClick = if (subscriptionUsageBlocked) ({}) else onNavigateToServers,
-        isAuthenticated = authState is AuthState.Authenticated,
-        automatic = automaticServerSelection,
-    )
+    val cardRadius = with(LocalDensity.current) { 16.dp.toPx() }
+    // The cards pad themselves 24 dp in from the sides.
+    val cardInset = with(LocalDensity.current) { 24.dp.toPx() }
+    Box(Modifier.snowLedge(0, cardRadius, cardInset)) {
+        ServerSelectorCard(
+            server = if (subscriptionUsageBlocked) null else currentServer,
+            onClick = if (subscriptionUsageBlocked) ({}) else onNavigateToServers,
+            isAuthenticated = authState is AuthState.Authenticated,
+            automatic = automaticServerSelection,
+        )
+    }
 
     Spacer(modifier = Modifier.height(16.dp))
 
-    TrafficCard(
-        sessionBytes = sessionBytes,
-        sessionTime = sessionTime,
-        onStatsClick = onNavigateToStats,
-    )
+    Box(Modifier.snowLedge(1, cardRadius, cardInset)) {
+        TrafficCard(
+            sessionBytes = sessionBytes,
+            sessionTime = sessionTime,
+            onStatsClick = onNavigateToStats,
+        )
+    }
 
     Spacer(modifier = Modifier.height(16.dp))
 
-    SpeedTestCard(onClick = onNavigateToSpeedTest)
+    Box(Modifier.snowLedge(2, cardRadius, cardInset)) {
+        SpeedTestCard(onClick = onNavigateToSpeedTest)
+    }
 
     Spacer(modifier = Modifier.height(16.dp))
 
     // The traffic summary in either card reads the reset date from here.
     CompositionLocalProvider(LocalTrafficResetAt provides trafficResetAt) {
+      Box(Modifier.snowLedge(3, cardRadius, cardInset)) {
         if (subscriptionUsageBlocked) {
             BlockedSubscriptionCard(onClick = onBlockedClick)
         } else when (authState) {
@@ -854,6 +921,7 @@ private fun HomeDetailsCards(
                 )
             }
         }
+      }
     }
 }
 
@@ -1303,13 +1371,19 @@ private fun ConnectButtonLarge(
     Box(
         modifier = Modifier
             .size(buttonSize)
+            .snowDome { scale }
             .scale(scale)
+            .newYearOutfit()
             .clip(CircleShape)
             .background(backgroundColor)
             .clickable(
                 interactionSource = interactionSource,
                 indication = rippleIndication,
-                onClick = onClick,
+                onClick = {
+                    // Turning on or off jolts the button: its snow flies off.
+                    com.tobevpn.app.newyear.SnowJolt.button()
+                    onClick()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {

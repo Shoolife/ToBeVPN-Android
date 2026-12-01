@@ -1,14 +1,8 @@
 package com.tobevpn.app.presentation.router
 
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.material3.OutlinedSecureTextField
-import com.tobevpn.app.presentation.components.FadingText
-import androidx.compose.animation.AnimatedVisibility
-import com.tobevpn.app.presentation.components.BrandLoader
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -21,10 +15,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,20 +46,25 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.app.newyear.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,9 +72,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -90,20 +93,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.Velocity
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -113,16 +111,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.tobevpn.app.R
 import com.tobevpn.app.domain.model.Server
 import com.tobevpn.app.presentation.components.APP_MODAL_SHEET_DRAG_HANDLE_HEIGHT
 import com.tobevpn.app.presentation.components.APP_MODAL_SHEET_HEIGHT_FRACTION
+import com.tobevpn.app.presentation.components.BrandLoader
 import com.tobevpn.app.presentation.components.EDGE_FADE_LENGTH
+import com.tobevpn.app.presentation.components.FadingText
 import com.tobevpn.app.presentation.components.InLayoutBottomSheet
 import com.tobevpn.app.presentation.components.SpinningRefreshIcon
 import com.tobevpn.app.presentation.components.VerticalScrollEdgeArrow
@@ -143,6 +145,8 @@ import com.tobevpn.app.presentation.theme.LocalAppBaseDensity
 import com.tobevpn.app.presentation.theme.LocalAppDarkTheme
 import com.tobevpn.app.presentation.theme.LocalAppInterfaceScale
 import com.tobevpn.app.presentation.theme.VpnGreen
+import com.tobevpn.app.presentation.theme.VpnOrange
+import com.tobevpn.app.router.KeeneticModels
 import com.tobevpn.app.router.RouterDevice
 import com.tobevpn.app.router.RouterNetwork
 import com.tobevpn.app.router.RouterRepository
@@ -640,53 +644,126 @@ private fun InstallCard(state: RouterUiState, onPair: (String, String) -> Unit) 
 }
 
 /**
- * A Keenetic router: ToBeVPN does not install on it yet. Its owner is asked
- * to write to support and join testing of Keenetic support.
+ * A Keenetic router: ToBeVPN does not install on it yet. Its owner types the
+ * model from the router's label and learns whether it is one of the models
+ * whole-home VPN is being prepared for (KeeneticModels): those owners are
+ * invited to test it, the others to write to support so their model is
+ * looked into. The support button copies the model for the message.
  */
 @Composable
 private fun KeeneticTestCard() {
     val context = LocalContext.current
     val supportLink = stringResource(R.string.block_appeal_link)
+    val copiedText = stringResource(R.string.router_keenetic_model_copied)
+    var input by rememberSaveable { mutableStateOf("") }
+    val number = KeeneticModels.parse(input)
     RouterCard {
         Column(
             Modifier.padding(16.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                stringResource(R.string.router_keenetic_test_title),
+                stringResource(R.string.router_keenetic_check_title),
                 style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall),
                 fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
             )
             Text(
-                stringResource(R.string.router_keenetic_test_description),
+                stringResource(R.string.router_keenetic_check_hint),
                 style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
-                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(supportLink))
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            OutlinedTextField(
+                value = input,
+                onValueChange = { value -> input = value.take(MODEL_INPUT_MAX) },
+                label = { Text(stringResource(R.string.router_keenetic_model_label)) },
+                placeholder = { Text("KN-1012") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            // The answer fades in once a whole model number is typed.
+            AnimatedVisibility(
+                visible = number != null,
+                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit = fadeOut(tween(200)) + shrinkVertically(tween(200)),
+            ) {
+                // Kept while it fades out, when the number is gone already.
+                var shown by remember { mutableStateOf(number?.let { input }) }
+                if (number != null) shown = input
+                val typed = shown ?: return@AnimatedVisibility
+                val model = KeeneticModels.label(typed) ?: return@AnimatedVisibility
+                val modelArch = KeeneticModels.parse(typed)?.let { KeeneticModels.archOf(it) }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            if (modelArch != null) Icons.Filled.CheckCircle else Icons.Outlined.Info,
+                            contentDescription = null,
+                            tint = if (modelArch != null) VpnGreen else VpnOrange,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Text(
+                            stringResource(
+                                if (modelArch != null) {
+                                    R.string.router_keenetic_supported_title
+                                } else {
+                                    R.string.router_keenetic_unsupported_title
+                                },
+                                model,
+                            ),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall),
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
-                },
-                shape = RoundedCornerShape(13.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                // As on the Support screen: dark grey on the light theme.
-                colors = if (com.tobevpn.app.presentation.theme.LocalAppDarkTheme.current) {
-                    ButtonDefaults.buttonColors()
-                } else {
-                    ButtonDefaults.buttonColors(containerColor = Color(0xFF3F3F3F), contentColor = Color.White)
-                },
-            ) {
-                Text(stringResource(R.string.support_contact_button))
+                    Text(
+                        stringResource(
+                            when (modelArch) {
+                                null -> R.string.router_keenetic_unsupported_text
+                                KeeneticModels.Arch.AARCH64 -> R.string.router_keenetic_supported_text
+                                else -> R.string.router_keenetic_supported_slow_text
+                            },
+                        ),
+                        style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
+                    )
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                            runCatching {
+                                clipboard?.setPrimaryClip(
+                                    android.content.ClipData.newPlainText("Keenetic/Netcraze", "Keenetic/Netcraze $model"),
+                                )
+                            }
+                            android.widget.Toast.makeText(context, copiedText, android.widget.Toast.LENGTH_SHORT).show()
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(supportLink))
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(13.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        // As on the Support screen: dark grey on the light theme.
+                        colors = if (com.tobevpn.app.presentation.theme.LocalAppDarkTheme.current) {
+                            ButtonDefaults.buttonColors()
+                        } else {
+                            ButtonDefaults.buttonColors(containerColor = Color(0xFF3F3F3F), contentColor = Color.White)
+                        },
+                    ) {
+                        Text(stringResource(R.string.support_contact_button))
+                    }
+                }
             }
         }
     }
 }
+
+/** "KN-1012" with room for spaces: longer input is cut. */
+private const val MODEL_INPUT_MAX = 12
 
 @Composable
 private fun PairForm(busy: Boolean, onPair: (String, String) -> Unit, label: String) {

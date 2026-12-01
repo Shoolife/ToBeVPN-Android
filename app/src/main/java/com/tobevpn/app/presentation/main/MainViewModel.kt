@@ -1036,4 +1036,10 @@ class MainViewModel @Inject constructor(
             }
         }
     }
+
+    /** The New Year mood comes with the dark theme. */
+    fun setDarkThemeForNewYear() {
+        viewModelScope.launch { prefsDataStore.setThemeMode(com.tobevpn.app.domain.model.ThemeMode.DARK.name) }
+    }
+
 }

@@ -1,5 +1,7 @@
 package com.tobevpn.app.presentation.settings
 
+import androidx.compose.material.icons.filled.AcUnit
+import com.tobevpn.app.newyear.newYearFrost
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,7 +45,7 @@ import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import com.tobevpn.app.newyear.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -129,6 +131,7 @@ import kotlinx.coroutines.launch
 fun PersonalizationScreen(
     onBack: () -> Unit,
     onNavigateToDisplayScaleText: () -> Unit,
+    onNavigateToNewYear: () -> Unit = {},
     onNavigateToServerListView: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -203,6 +206,12 @@ fun PersonalizationScreen(
                 selected = themeMode,
                 onSelect = { viewModel.setThemeMode(it) },
             )
+
+            // The New Year decor: through the holidays (debug builds: always).
+            if (com.tobevpn.app.newyear.NewYear.inWindow()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                NewYearNavigationCard(onClick = onNavigateToNewYear)
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
             DisplayScaleNavigationCard(
@@ -841,7 +850,8 @@ private fun DisplayScaleAndTextControls(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(groupColor),
+            .background(groupColor)
+            .newYearFrost(18.dp, 1101, com.tobevpn.app.newyear.frostDark()),
     ) {
         DiscreteScaleSetting(
             title = stringResource(R.string.font_scale_title),
@@ -882,7 +892,8 @@ private fun DisplayScaleAndTextControls(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(groupColor),
+            .background(groupColor)
+            .newYearFrost(18.dp, 1102, com.tobevpn.app.newyear.frostDark()),
     ) {
         TextStyleToggleRow(
             title = stringResource(R.string.bold_text_title),
@@ -1308,6 +1319,65 @@ private fun ProfileDisplayCard(
     }
 }
 
+/** Personalization → New Year decor (its own screen). */
+@Composable
+private fun NewYearNavigationCard(onClick: () -> Unit) {
+    val accent = Color(0xFF58B6FF)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accent.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.AcUnit,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.newyear_decor_title),
+                    style = fixedLayoutTextStyle(MaterialTheme.typography.titleMedium),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = stringResource(R.string.newyear_decor_description),
+                    style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @Composable
 private fun PersonalDataHiddenCard(
     hidden: Boolean,
@@ -1377,7 +1447,8 @@ private fun SelectionCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
