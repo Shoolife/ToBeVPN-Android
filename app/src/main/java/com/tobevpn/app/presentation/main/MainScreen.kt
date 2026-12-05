@@ -7,6 +7,9 @@ import com.tobevpn.app.newyear.NewYearCountdown
 import com.tobevpn.app.newyear.NewYearOfferDialog
 import com.tobevpn.app.newyear.NewYearSnowOverlay
 import com.tobevpn.app.newyear.SantaWorkshopDialog
+import com.tobevpn.app.newyear.TitleWithBadge
+import com.tobevpn.app.newyear.YearSummaryChip
+import com.tobevpn.app.newyear.YearSummaryOverlay
 import com.tobevpn.app.newyear.SnowSurfaces
 import com.tobevpn.app.newyear.newYearGarland
 import com.tobevpn.app.newyear.newYearOutfit
@@ -218,6 +221,7 @@ fun MainScreen(
     onNavigateToNotifications: () -> Unit = {},
     /** Bumped by «Открыть тарифы» in an announcement: open the plans sheet. */
     openPlansRequest: Int = 0,
+    openYearSummaryRequest: Int = 0,
     /** Another window over Home (the display scale hint): the Keenetic offer waits for it. */
     otherDialogShown: Boolean = false,
     quickSettingsConnectRequest: Int = 0,
@@ -380,6 +384,26 @@ fun MainScreen(
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var newYearOffer by remember { mutableStateOf(false) }
     var santaWorkshop by remember { mutableStateOf(false) }
+    var yearSummary by remember { mutableStateOf(false) }
+    // Whether it is the summary's days, asked again each second: at midnight
+    // on 1 January the countdown gives way to it there and then.
+    val summaryDays by androidx.compose.runtime.produceState(NewYear.summaryShown()) {
+        while (true) {
+            kotlinx.coroutines.delay(1000L - NewYear.nowMillis() % 1000L)
+            value = NewYear.summaryShown()
+        }
+    }
+    // The decor's window (1 Dec – 14 Jan) likewise: it ends by itself on 15 January.
+    LaunchedEffect(summaryDays) { NewYear.refresh() }
+    // From a push or an announcement: opened once signed in (any day: the
+    // push is what says the summary is ready).
+    var handledYearSummaryRequest by rememberSaveable { mutableStateOf(openYearSummaryRequest) }
+    val signedIn = authState is AuthState.Authenticated
+    LaunchedEffect(openYearSummaryRequest, signedIn) {
+        if (openYearSummaryRequest == handledYearSummaryRequest || !signedIn) return@LaunchedEffect
+        handledYearSummaryRequest = openYearSummaryRequest
+        yearSummary = true
+    }
     val paidPlan = (authState as? AuthState.Authenticated)?.plan.let { it == UserPlan.PAID || it == UserPlan.ADMIN }
     LaunchedEffect(paidPlan, newYear.enabled) {
         // From 00:00 on 1 December, checked each minute.
@@ -402,8 +426,11 @@ fun MainScreen(
                     // line up the bottom edges of the bounding boxes
                     // instead, leaving the small text floating noticeably
                     // above the baseline of the bold word.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(modifier = Modifier.weight(1f)) {
+                    // The New Year's chip (the countdown, or the year's summary)
+                    // centred in the room between the name and the bell.
+                    TitleWithBadge(
+                    title = {
+                    Row {
                         Text(
                             "ToBeVPN",
                             style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge),
@@ -432,10 +459,20 @@ fun MainScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (newYear.active && newYear.countdown) {
+                    },
+                    badge = {
+                    if (newYear.active && newYear.countdown && !summaryDays) {
                         NewYearCountdown(onClick = { santaWorkshop = true })
                     }
+                    // 1–14 January: the year's summary (whether or not the decor is on),
+                    // for those signed in with a subscription (not a trial, not expired).
+                    if (paidPlan && summaryDays) {
+                        // Fetches the year now, so the window opens straight onto it.
+                        hiltViewModel<com.tobevpn.app.newyear.YearSummaryViewModel>()
+                        YearSummaryChip(onClick = { yearSummary = true })
                     }
+                    },
+                    )
                 },
                 actions = {
                     NotificationsBell(
@@ -847,6 +884,7 @@ fun MainScreen(
         },
     )
     if (santaWorkshop) SantaWorkshopDialog(onDismiss = { santaWorkshop = false })
+    YearSummaryOverlay(visible = yearSummary, onDismiss = { yearSummary = false })
 
     if (showSubscriptionSheet) {
         SubscriptionBottomSheet(

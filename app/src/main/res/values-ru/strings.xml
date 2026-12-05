@@ -1054,4 +1054,115 @@
     <string name="achievement_hat_text">Попытались забрать шапку у символа</string>
     <string name="achievement_speed_title">Лихач</string>
     <string name="achievement_speed_text">10 раз проверили скорость интернета</string>
+    <!-- Итоги года (1–14 января) -->
+    <string name="year_summary_chip">Итоги %d</string>
+    <string name="year_summary_no_account">Войдите через Telegram, чтобы увидеть итоги года с ToBeVPN</string>
+    <string name="year_summary_failed">Не удалось загрузить итоги. Проверьте подключение и попробуйте ещё раз</string>
+    <string name="year_summary_retry">Повторить</string>
+    <string name="year_summary_intro_title">Ваш год с ToBeVPN</string>
+    <string name="year_summary_intro_note">Листайте, чтобы посмотреть, каким он был</string>
+    <plurals name="year_summary_days">
+        <item quantity="one">день вместе</item>
+        <item quantity="few">дня вместе</item>
+        <item quantity="many">дней вместе</item>
+        <item quantity="other">дня вместе</item>
+    </plurals>
+    <string name="year_summary_since">С нами с %s</string>
+    <string name="year_summary_traffic_mb">МБ прошло через ToBeVPN</string>
+    <string name="year_summary_traffic_gb">ГБ прошло через ToBeVPN</string>
+    <string name="year_summary_traffic_note">За всё время с нами</string>
+    <plurals name="year_summary_paid">
+        <item quantity="one">раз оформили или продлили подписку</item>
+        <item quantity="few">раза оформили или продлили подписку</item>
+        <item quantity="many">раз оформили или продлили подписку</item>
+        <item quantity="other">раза оформили или продлили подписку</item>
+    </plurals>
+    <string name="year_summary_paid_note">Спасибо, что поддерживаете сервис</string>
+    <plurals name="year_summary_invited">
+        <item quantity="one">друга пригласили</item>
+        <item quantity="few">друга пригласили</item>
+        <item quantity="many">друзей пригласили</item>
+        <item quantity="other">друга пригласили</item>
+    </plurals>
+    <string name="year_summary_rank">%d-е место среди всех, кто приглашал друзей</string>
+    <plurals name="year_summary_bonus_days">
+        <item quantity="one">За приглашённых друзей вы получили +%d день</item>
+        <item quantity="few">За приглашённых друзей вы получили +%d дня</item>
+        <item quantity="many">За приглашённых друзей вы получили +%d дней</item>
+        <item quantity="other">За приглашённых друзей вы получили +%d дня</item>
+    </plurals>
+    <plurals name="year_summary_promocodes">
+        <item quantity="one">%d промокод активирован</item>
+        <item quantity="few">%d промокода активировано</item>
+        <item quantity="many">%d промокодов активировано</item>
+        <item quantity="other">%d промокода активировано</item>
+    </plurals>
+    <plurals name="year_summary_tasks">
+        <item quantity="one">%d задание выполнено</item>
+        <item quantity="few">%d задания выполнено</item>
+        <item quantity="many">%d заданий выполнено</item>
+        <item quantity="other">%d задания выполнено</item>
+    </plurals>
+    <string name="year_summary_thanks">Спасибо, что были с нами в %d году!</string>
+    <string name="year_summary_happy_new_year">С Новым годом!</string>
+    <string name="year_summary_copy">Скопировать</string>
+    <string name="year_summary_next">Дальше</string>
+    <string name="year_summary_done">Готово</string>
+    <string name="year_summary_speed_title">Мбит/с — ваш рекорд скорости</string>
+    <plurals name="year_summary_speed_tests">
+        <item quantity="one">%d проверка скорости за год</item>
+        <item quantity="few">%d проверки скорости за год</item>
+        <item quantity="many">%d проверок скорости за год</item>
+        <item quantity="other">%d проверки скорости за год</item>
+    </plurals>
+    <string name="year_summary_best_ping">Лучший пинг: %d мс</string>
+    <string name="year_summary_secrets_title">из %d новогодних секретов найдено</string>
+    <plurals name="year_summary_films">
+        <item quantity="one">Это примерно %d фильм в HD</item>
+        <item quantity="few">Это примерно %d фильма в HD</item>
+        <item quantity="many">Это примерно %d фильмов в HD</item>
+        <item quantity="other">Это примерно %d фильма в HD</item>
+    </plurals>
+    <plurals name="year_summary_songs">
+        <item quantity="one">Это примерно %d песня</item>
+        <item quantity="few">Это примерно %d песни</item>
+        <item quantity="many">Это примерно %d песен</item>
+        <item quantity="other">Это примерно %d песни</item>
+    </plurals>
+    <string name="year_summary_title_heading">Ваше звание %d года</string>
+    <string name="year_summary_title_secrets">Охотник за секретами</string>
+    <string name="year_summary_title_secrets_why">Вы нашли все новогодние секреты</string>
+    <string name="year_summary_title_friends">Душа компании</string>
+    <string name="year_summary_title_friends_why">Друзья пришли в ToBeVPN благодаря вам</string>
+    <string name="year_summary_title_marathon">Марафонец</string>
+    <string name="year_summary_title_marathon_why">Через ToBeVPN прошли сотни гигабайт</string>
+    <string name="year_summary_title_veteran">Старожил</string>
+    <string name="year_summary_title_veteran_why">Больше года вместе с ToBeVPN</string>
+    <string name="year_summary_title_supporter">Опора сервиса</string>
+    <string name="year_summary_title_supporter_why">Вы не раз поддержали ToBeVPN</string>
+    <string name="year_summary_title_speed">Скоростной демон</string>
+    <string name="year_summary_title_speed_why">Скорость всегда была под контролем</string>
+    <string name="year_summary_title_keeper">Хранитель приватности</string>
+    <string name="year_summary_title_keeper_why">Ваш интернет был под защитой весь год</string>
+    <string name="year_summary_invite">🎁 Пригласить друга</string>
+    <string name="year_summary_intro_title_named">%s, ваш год с ToBeVPN</string>
+    <string name="year_summary_quiz_traffic_gb">Как думаете, сколько гигабайт прошло через ToBeVPN?</string>
+    <string name="year_summary_quiz_traffic_mb">Как думаете, сколько мегабайт прошло через ToBeVPN?</string>
+    <string name="year_summary_quiz_right">В точку! 🎯</string>
+    <string name="year_summary_quiz_wrong">Почти! А вот сколько на самом деле</string>
+    <string name="year_summary_letter_title">Слово от команды</string>
+    <string name="year_summary_letter_text">Спасибо, что выбрали ToBeVPN. Весь год мы делали его быстрее и проще — на телефоне, компьютере, телевизоре и даже роутере, — чтобы ваш интернет просто работал, где бы вы ни были.\n\nВ новом году будет ещё больше. Мы рядом.</string>
+    <string name="year_summary_letter_sign">— Команда ToBeVPN ❤️</string>
+    <string name="year_summary_gift_title">Ваш новогодний подарок</string>
+    <string name="year_summary_gift_text">Мы приготовили для вас кое-что приятное к началу нового года</string>
+    <string name="year_summary_gift_activate">Активировать новогодний подарок</string>
+    <string name="year_summary_gift_soon">Совсем скоро подарок можно будет получить здесь 🎄</string>
+    <string name="year_summary_gift_close">Закрыть</string>
+    <string name="notification_open_year_summary">Открыть итоги года</string>
+    <string name="year_summary_traffic_top">Вы в топ‑%d%% по трафику</string>
+    <string name="year_summary_gift_until">Действует до %s</string>
+    <string name="year_summary_gift_done">Подарок активирован! 🎉</string>
+    <string name="year_summary_gift_received">Получено ✓</string>
+    <string name="year_summary_gift_invalid">Этот подарок уже недоступен</string>
+    <string name="year_summary_gift_failed">Не удалось активировать. Проверьте подключение и попробуйте ещё раз</string>
 </resources>

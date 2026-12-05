@@ -1,5 +1,12 @@
 package com.tobevpn.app.newyear
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.draw.clipToBounds
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -357,7 +364,12 @@ fun NewYearSnowOverlay(surfaces: SnowSurfaces, dark: Boolean, state: NewYear.Sta
     // whole screen under it), fading in when it starts.
     Canvas(
         modifier = modifier
+            // Three-button navigation: the ground is just above the buttons
+            // (the snow lies, the convoy drives there), not behind them.
+            // With gestures (nothing to tap there) it is the screen's bottom.
+            .windowInsetsPadding(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
             .fillMaxSize()
+            .clipToBounds()
             .graphicsLayer { alpha = appear.value }
             .onGloballyPositioned {
                 val o: Offset = it.positionInRoot()

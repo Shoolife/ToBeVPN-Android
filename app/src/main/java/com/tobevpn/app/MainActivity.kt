@@ -116,6 +116,7 @@ class MainActivity : AppCompatActivity() {
         dispatchQuickSettingsIntent(intent)
         dispatchQuickSettingsPreferencesIntent(intent)
         dispatchOnboardingPreviewIntent(intent)
+        dispatchNewYearTimeTravel(intent)
         // A recreated activity has already opened its push's announcement.
         if (savedInstanceState == null) dispatchNotificationIntent(intent)
 
@@ -344,14 +345,20 @@ class MainActivity : AppCompatActivity() {
         dispatchQuickSettingsIntent(intent)
         dispatchQuickSettingsPreferencesIntent(intent)
         dispatchOnboardingPreviewIntent(intent)
+        dispatchNewYearTimeTravel(intent)
         dispatchNotificationIntent(intent)
     }
 
     /** A tapped announcement push (FCM's own or ours) carries its ID. */
     private fun dispatchNotificationIntent(intent: Intent?) {
         val id = AnnouncementPushes.notificationIdFrom(intent) ?: return
+        val action = intent?.getStringExtra(AnnouncementPushes.EXTRA_ACTION)
         intent?.removeExtra(AnnouncementPushes.EXTRA_NOTIFICATION_ID)
-        deepLinkBus.openNotification(id)
+        intent?.removeExtra(AnnouncementPushes.EXTRA_ACTION)
+        // «Ваши итоги 2026 готовы»: straight to the summary; any other (or
+        // unknown) action opens the announcement as before.
+        if (action == AnnouncementPushes.ACTION_YEAR_SUMMARY) deepLinkBus.openYearSummary()
+        else deepLinkBus.openNotification(id)
     }
 
     private fun dispatchDeepLink(intent: Intent?) {
@@ -371,6 +378,27 @@ class MainActivity : AppCompatActivity() {
     private fun dispatchQuickSettingsPreferencesIntent(intent: Intent?) {
         if (intent?.action != ACTION_QS_TILE_PREFERENCES) return
         deepLinkBus.navigateTo(DeepLinkDestination.SERVERS)
+    }
+
+    /**
+     * Debug and fastDebug builds: a time travel for the New Year, e.g.
+     * `adb shell am start -n <app>/com.tobevpn.app.MainActivity --es newyear_time "2026-12-31 23:59:30" --ez newyear_gift true`
+     * (the phone's local time; "off" goes back to now).
+     */
+    private fun dispatchNewYearTimeTravel(intent: Intent?) {
+        if (!BuildConfig.DEBUG && BuildConfig.BUILD_TYPE != "fastDebug") return
+        val raw = intent?.getStringExtra("newyear_time") ?: return
+        intent.removeExtra("newyear_time")
+        val at = if (raw == "off") null else runCatching {
+            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).parse(raw)?.time
+        }.getOrNull() ?: return
+        // `--ez newyear_gift true`: the first gift; `--ei newyear_gift_n 0..5`: any of the six.
+        val gift = when {
+            intent.hasExtra("newyear_gift_n") -> intent.getIntExtra("newyear_gift_n", 0).coerceIn(0, 5)
+            intent.getBooleanExtra("newyear_gift", false) -> 0
+            else -> -1
+        }
+        com.tobevpn.app.newyear.NewYear.debugTimeTravel(at, gift)
     }
 
     private fun dispatchOnboardingPreviewIntent(intent: Intent?) {

@@ -32,6 +32,7 @@ import com.tobevpn.app.data.remote.dto.TvPairConfirmRequestDto
 import com.tobevpn.app.data.remote.dto.TvPairCreateRequestDto
 import com.tobevpn.app.data.remote.dto.TvPairCreateResponseDto
 import com.tobevpn.app.data.remote.dto.TvPairStatusDto
+import com.tobevpn.app.data.remote.dto.YearlyStatsDto
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
@@ -139,6 +140,14 @@ interface BotApi {
         @Query("limit") limit: Int = 20,
         @Query("offset") offset: Int = 0,
     ): ApiResponse<PromocodeHistoryDto>
+
+    // The year's summary (from 1 January, UTC) — the account from the session
+    // (linked to Telegram, else 403). `year`: asked of the server, for
+    // January (ignored until then).
+    @GET("api/user/stats/yearly")
+    suspend fun getYearlyStats(
+        @Query("year") year: Int? = null,
+    ): Response<ApiResponse<YearlyStatsDto>>
 
     // Referral program — identity is resolved from the current device session.
 

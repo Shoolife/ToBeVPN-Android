@@ -31,6 +31,7 @@ class DeepLinkBus @Inject constructor() {
     private val devicePairingChannel = Channel<String>(capacity = Channel.BUFFERED)
     private val navigationChannel = Channel<DeepLinkDestination>(capacity = Channel.BUFFERED)
     private val notificationChannel = Channel<String>(capacity = Channel.CONFLATED)
+    private val yearSummaryChannel = Channel<Unit>(capacity = Channel.CONFLATED)
 
     val authCallbacks: Flow<Uri> = authChannel.receiveAsFlow()
     val paymentCallbacks: Flow<Uri> = paymentChannel.receiveAsFlow()
@@ -42,6 +43,13 @@ class DeepLinkBus @Inject constructor() {
 
     fun openNotification(id: String) {
         notificationChannel.trySend(id)
+    }
+
+    /** «Ваш 2026 с ToBeVPN» from a push or an announcement: the summary over Home. */
+    val yearSummaryOpenRequests: Flow<Unit> = yearSummaryChannel.receiveAsFlow()
+
+    fun openYearSummary() {
+        yearSummaryChannel.trySend(Unit)
     }
 
     fun post(uri: Uri) {

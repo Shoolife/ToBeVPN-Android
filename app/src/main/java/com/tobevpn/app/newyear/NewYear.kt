@@ -90,10 +90,31 @@ object NewYear {
     @Volatile private var anchorElapsed = 0L
     @Volatile private var savedOffset = 0L
 
-    /** The server's time now (ms), as best known. */
-    fun nowMillis(): Long =
-        if (anchorElapsed != 0L) anchorServer + (android.os.SystemClock.elapsedRealtime() - anchorElapsed)
+    /** The server's time now (ms), as best known (in a debug time travel, the travelled one). */
+    fun nowMillis(): Long {
+        travelTo?.let { return it + (android.os.SystemClock.elapsedRealtime() - travelAt) }
+        return if (anchorElapsed != 0L) anchorServer + (android.os.SystemClock.elapsedRealtime() - anchorElapsed)
         else System.currentTimeMillis() + savedOffset
+    }
+
+    // ---- Debug and fastDebug builds only: a time travel, to see the holidays
+    // as users will (e.g. the last seconds of 31 December and the midnight).
+    // The clock runs on from the moment given; the "as if December" preview
+    // is off meanwhile, so everything goes by the real rules and dates.
+    @Volatile private var travelTo: Long? = null
+    @Volatile private var travelAt = 0L
+    /** With a time travel: one of the server's six gifts (0–5, ALEX's table), activated without the server; -1 none. */
+    @Volatile var debugGift = -1
+        private set
+    val debugFakeReward get() = debugGift >= 0
+
+    fun debugTimeTravel(toMillis: Long?, gift: Int) {
+        if (!BuildConfig.DEBUG && BuildConfig.BUILD_TYPE != "fastDebug") return
+        travelTo = toMillis
+        travelAt = android.os.SystemClock.elapsedRealtime()
+        debugGift = gift
+        refresh()
+    }
 
     fun nowCalendar(): Calendar = Calendar.getInstance().apply { timeInMillis = nowMillis() }
 
@@ -114,7 +135,7 @@ object NewYear {
     }
 
     /** Debug and fastDebug (smoothness checks) builds: as if December already. */
-    private val preview get() = BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "fastDebug"
+    internal val preview get() = (BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "fastDebug") && travelTo == null
 
     fun inWindow(now: Calendar = nowCalendar()): Boolean {
         if (preview) return true
@@ -122,6 +143,19 @@ object NewYear {
         return month == Calendar.DECEMBER ||
             (month == Calendar.JANUARY && now.get(Calendar.DAY_OF_MONTH) <= WINDOW_END_DAY_IN_JANUARY)
     }
+
+    /** The year's summary («Ваш 2026 с ToBeVPN»): 1–14 January, for the year
+     *  just gone (debug builds: any day, for the current year). */
+    fun summaryShown(now: Calendar = nowCalendar()): Boolean =
+        preview || (now.get(Calendar.MONTH) == Calendar.JANUARY &&
+            now.get(Calendar.DAY_OF_MONTH) <= WINDOW_END_DAY_IN_JANUARY)
+
+    fun summaryYear(now: Calendar = nowCalendar()): Int =
+        if (now.get(Calendar.MONTH) == Calendar.JANUARY) now.get(Calendar.YEAR) - 1 else now.get(Calendar.YEAR)
+
+    /** The countdown (to Santa's workshop) gives its place to the summary in
+     *  January: nothing left to count (debug builds: as in January). */
+    fun countdownShown(now: Calendar = nowCalendar()): Boolean = !summaryShown(now)
 
     /** Midnight of the coming 1 January, local time. */
     fun nextNewYear(now: Calendar = nowCalendar()): Long {

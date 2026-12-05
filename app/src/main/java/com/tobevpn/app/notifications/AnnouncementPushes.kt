@@ -21,6 +21,10 @@ object AnnouncementPushes {
     /** Data key FCM puts into the launch intent's extras on a tap. */
     const val EXTRA_NOTIFICATION_ID = "notification_id"
 
+    /** Data key for what a tap does; "year_summary" opens the year's summary. */
+    const val EXTRA_ACTION = "action"
+    const val ACTION_YEAR_SUMMARY = "year_summary"
+
     fun createChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
@@ -44,7 +48,7 @@ object AnnouncementPushes {
      * A push that arrived while the app was open: Android does not show those
      * itself. Same ID as the tag, so a repeat replaces the banner.
      */
-    fun show(context: Context, id: String, title: String?, body: String?) {
+    fun show(context: Context, id: String, title: String?, body: String?, action: String? = null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -59,6 +63,7 @@ object AnnouncementPushes {
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(EXTRA_NOTIFICATION_ID, id)
+                if (action != null) putExtra(EXTRA_ACTION, action)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

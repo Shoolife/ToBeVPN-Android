@@ -123,6 +123,19 @@ fun AppNavHost(
     // «Открыть тарифы» in an announcement: Home opens its plans sheet.
     var openPlansRequest by rememberSaveable { mutableIntStateOf(0) }
 
+    // The year's summary (a push «Ваши итоги готовы», or its announcement's
+    // button): back to Home, which opens it. Waits for onboarding.
+    var openYearSummaryRequest by rememberSaveable { mutableIntStateOf(0) }
+    val toYearSummary: () -> Unit = {
+        val home = runCatching { navController.popBackStack(MainRoute, inclusive = false) }.getOrDefault(false)
+        if (!home) navController.navigateSingleTop(MainRoute)
+        openYearSummaryRequest += 1
+    }
+    LaunchedEffect(navController, startFromOnboarding) {
+        if (startFromOnboarding) return@LaunchedEffect
+        deepLinkBus.yearSummaryOpenRequests.collect { toYearSummary() }
+    }
+
     LaunchedEffect(quickSettingsConnectRequest, startFromOnboarding) {
         if (quickSettingsConnectRequest > 0 && !startFromOnboarding) {
             navController.navigateSingleTop(MainRoute)
@@ -175,6 +188,7 @@ fun AppNavHost(
                     onNavigateToRouter = { navController.navigateSingleTop(RouterRoute) },
                     onNavigateToNotifications = { navController.navigateSingleTop(NotificationsRoute) },
                     openPlansRequest = openPlansRequest,
+                    openYearSummaryRequest = openYearSummaryRequest,
                     otherDialogShown = showDisplayScaleHint,
                     quickSettingsConnectRequest = quickSettingsConnectRequest,
                 )
@@ -197,6 +211,7 @@ fun AppNavHost(
                         if (!home) navController.navigateSingleTop(MainRoute)
                         openPlansRequest += 1
                     },
+                    onOpenYearSummary = toYearSummary,
                 )
             }
             screen<ServerListRoute> {

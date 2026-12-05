@@ -192,6 +192,7 @@ fun NotificationsScreen(
 fun NotificationDetailScreen(
     onBack: () -> Unit,
     onOpenPlans: () -> Unit,
+    onOpenYearSummary: () -> Unit = {},
     viewModel: NotificationDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -252,6 +253,10 @@ fun NotificationDetailScreen(
                             ACTION_PLANS -> NotificationActionButton(
                                 text = stringResource(R.string.notification_open_plans),
                                 onClick = onOpenPlans,
+                            )
+                            ACTION_YEAR_SUMMARY -> NotificationActionButton(
+                                text = stringResource(R.string.notification_open_year_summary),
+                                onClick = onOpenYearSummary,
                             )
                             ACTION_URL -> {
                                 val label = detail.actionLabel?.trim().orEmpty()
@@ -640,6 +645,7 @@ private fun formatPublishedAt(value: String?): String? {
 
 private const val ACTION_PLANS = "plans"
 private const val ACTION_URL = "url"
+private const val ACTION_YEAR_SUMMARY = "year_summary"
 
 /** The `action_url` of an announcement when it is a proper http(s) link with a host. */
 private fun webLinkOrNull(raw: String?): Uri? {

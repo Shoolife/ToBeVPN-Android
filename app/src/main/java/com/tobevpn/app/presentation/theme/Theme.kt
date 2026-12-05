@@ -223,10 +223,45 @@ fun ToBeVPNTheme(
         LocalAppTextOutlineColor provides if (darkTheme) Color.Black else Color.White,
         LocalDensity provides effectiveDensity,
     ) {
+        // The status and navigation bars' icons by the app's theme, not the
+        // phone's: on the light theme with the phone dark they were white on
+        // white. A dark layer over everything (the year's summary) asks for
+        // light icons while it is shown.
+        val view = androidx.compose.ui.platform.LocalView.current
+        val lightBars = !darkTheme && !SystemBarIcons.overDark
+        if (!view.isInEditMode) {
+            androidx.compose.runtime.SideEffect {
+                val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+                androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = lightBars
+                    isAppearanceLightNavigationBars = lightBars
+                }
+            }
+        }
         MaterialTheme(
             colorScheme = colorScheme,
             typography = appTypography,
             content = content,
         )
+    }
+}
+
+/**
+ * Dark layers drawn over the whole screen in the app's own window (the
+ * year's summary): while any is shown, the bars' icons are light whatever
+ * the theme. Each takes part with [OverDarkBars].
+ */
+object SystemBarIcons {
+    private val count = androidx.compose.runtime.mutableIntStateOf(0)
+    val overDark: Boolean get() = count.intValue > 0
+    internal fun add(delta: Int) { count.intValue = (count.intValue + delta).coerceAtLeast(0) }
+}
+
+/** While in composition: the bars' icons light (this layer is dark). */
+@Composable
+fun OverDarkBars() {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        SystemBarIcons.add(1)
+        onDispose { SystemBarIcons.add(-1) }
     }
 }

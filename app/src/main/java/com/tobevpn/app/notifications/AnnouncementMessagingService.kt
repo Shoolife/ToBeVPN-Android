@@ -35,6 +35,7 @@ class AnnouncementMessagingService : FirebaseMessagingService() {
             id = id,
             title = notification?.title,
             body = notification?.body,
+            action = message.data[AnnouncementPushes.EXTRA_ACTION],
         )
     }
 }

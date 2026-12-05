@@ -197,7 +197,10 @@ private data class Quad(val a: Float, val b: Float, val c: Float, val d: Float)
 @Composable
 fun NewYearCountdown(onClick: () -> Unit) {
     var now by remember { mutableLongStateOf(NewYear.nowMillis()) }
-    val left = NewYear.nextNewYear() - now
+    // The midnight it counts to, fixed: past it, it stays at 00:00:00 (the
+    // chip is replaced within the second) and never jumps to next year's.
+    val target = remember { NewYear.nextNewYear() }
+    val left = (target - now).coerceAtLeast(0L)
     val lastDay = left <= 86_400_000L
     LaunchedEffect(lastDay) {
         while (true) {
@@ -246,4 +249,37 @@ fun NewYearOfferDialog(visible: Boolean, onAccept: () -> Unit, onDismiss: () -> 
         onConfirm = onAccept,
         onDismiss = onDismiss,
     )
+}
+
+/**
+ * The top bar's title with the New Year's chip (if any) centred in the room
+ * left between it and the bar's icons. The chip is measured first, so a
+ * long title gives way (its partner label shortens), not the chip. The
+ * bell's button has ~12 dp of padding round its glyph (and the glyph its
+ * own margin): centred between the
+ * name and the bell as seen, not the button's edge.
+ */
+@Composable
+fun TitleWithBadge(title: @Composable () -> Unit, badge: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(
+        contents = listOf(title, badge),
+    ) { (titles, badges), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val b = badges.map { it.measure(loose) }
+        val badgeW = b.sumOf { it.width }
+        val titleMax = (constraints.maxWidth - badgeW).coerceAtLeast(0)
+        val tt = titles.map { it.measure(loose.copy(maxWidth = titleMax)) }
+        val titleW = tt.maxOfOrNull { it.width } ?: 0
+        val height = maxOf(tt.maxOfOrNull { it.height } ?: 0, b.maxOfOrNull { it.height } ?: 0)
+        val width = if (b.isEmpty()) titleW else constraints.maxWidth
+        layout(width, height) {
+            tt.forEach { it.placeRelative(0, (height - it.height) / 2) }
+            val inset = 18.dp.roundToPx()
+            var x = titleW + (width + inset - titleW - badgeW) / 2
+            b.forEach {
+                it.placeRelative(x, (height - it.height) / 2)
+                x += it.width
+            }
+        }
+    }
 }
