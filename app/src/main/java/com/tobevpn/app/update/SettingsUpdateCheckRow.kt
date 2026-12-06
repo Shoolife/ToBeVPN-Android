@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tobevpn.app.BuildConfig
 import com.tobevpn.app.R
-import com.tobevpn.app.presentation.theme.AppAlertDialog
 import com.tobevpn.app.data.repository.UpdateCheckResult
 import com.tobevpn.app.presentation.components.fixedLayoutTextStyle
 
@@ -112,27 +110,17 @@ private fun PlayStoreSettingsUpdateCheckRow(
         onCheck = playUpdateState::check,
     )
 
-    if (playUpdateState.showReadyPrompt) {
-        AppAlertDialog(
-            onDismissRequest = playUpdateState::dismissReadyPrompt,
-            title = {
-                Text(text = stringResource(R.string.update_play_ready_title))
-            },
-            text = {
-                Text(text = stringResource(R.string.update_play_ready_message))
-            },
-            confirmButton = {
-                TextButton(onClick = playUpdateState::installDownloadedUpdate) {
-                    Text(text = stringResource(R.string.update_play_restart))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = playUpdateState::dismissReadyPrompt) {
-                    Text(text = stringResource(R.string.update_play_later))
-                }
-            },
-        )
-    }
+    // The app's own confirm window (as for signing out): centred, its
+    // buttons in the app's style, both themes.
+    com.tobevpn.app.presentation.settings.AppConfirmDialog(
+        visible = playUpdateState.showReadyPrompt,
+        title = stringResource(R.string.update_play_ready_title),
+        message = stringResource(R.string.update_play_ready_message),
+        confirmText = stringResource(R.string.update_play_restart),
+        dismissText = stringResource(R.string.update_play_later),
+        onConfirm = playUpdateState::installDownloadedUpdate,
+        onDismiss = playUpdateState::dismissReadyPrompt,
+    )
 }
 
 @Composable

@@ -25,6 +25,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tobevpn.app.R
@@ -189,8 +194,24 @@ fun AboutScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+    val aboutLargeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
     Scaffold(
         topBar = {
+            // A large tablet: the title alone in the middle (back is a tab at the side).
+            if (aboutLargeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.about),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -213,6 +234,228 @@ fun AboutScreen(
             )
         },
     ) { paddingValues ->
+        // A large tablet: two columns: the logo, the name and the slogan on
+        // the left, all the rest on the right.
+        val twoColumns = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+        val brand: @Composable () -> Unit = {
+                // New Year: the logo wears the hat (pull it off: a hand puts it
+                // back, the first time an achievement); held, the diagnostics.
+                val newYearHat = com.tobevpn.app.newyear.NewYear.state.collectAsStateWithLifecycle().value.let { it.active && it.outfit }
+                Spacer(modifier = Modifier.height(24.dp))
+                // A large tablet: the logo bigger still than its name.
+                val logoDensity = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides if (twoColumns) {
+                        androidx.compose.ui.unit.Density(logoDensity.density * 1.8f, logoDensity.fontScale)
+                    } else {
+                        logoDensity
+                    },
+                ) {
+                com.tobevpn.app.newyear.AboutLogo(
+                    hatOn = newYearHat,
+                    onLongPress = { viewModel.toggleDiagnosticMode() },
+                    onHatAchievement = {
+                        hatEarned = true
+                    },
+                    holdMillis = DIAGNOSTIC_HOLD_DURATION_MS,
+                )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = fixedLayoutTextStyle(MaterialTheme.typography.headlineSmall),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.about_slogan),
+                    style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+        }
+        val versionCard: @Composable () -> Unit = {
+            if (twoColumns) {
+                // A large tablet: the version and its check apart from XRay.
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            SettingsUpdateCheckRow(onWhatsNew = { showWhatsNew = true })
+                        }
+                    }
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            SpecRow(stringResource(R.string.xray), xrayVersion ?: "…")
+                        }
+                    }
+                }
+            } else {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        SettingsUpdateCheckRow(onWhatsNew = { showWhatsNew = true })
+                        Spacer(modifier = Modifier.height(10.dp))
+                        SpecRow(stringResource(R.string.xray), xrayVersion ?: "…")
+                    }
+                }
+            }
+        }
+        val details: @Composable () -> Unit = {
+                // On a large tablet the version card is not above it.
+                if (!twoColumns) Spacer(modifier = Modifier.height(12.dp))
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        AboutLinkRow(
+                            icon = Icons.Filled.Campaign,
+                            title = stringResource(R.string.about_news_title),
+                            onClick = { openLink(newsLink) },
+                        )
+                        AboutLinkRow(
+                            icon = Icons.Filled.PrivacyTip,
+                            title = stringResource(R.string.about_privacy_title),
+                            onClick = { openLink(privacyLink) },
+                        )
+                        AboutLinkRow(
+                            icon = Icons.Outlined.DeleteOutline,
+                            title = stringResource(R.string.about_delete_title),
+                            onClick = { openLink(deleteLink) },
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = diagnosticState.debugModeEnabled,
+                    enter = expandVertically(
+                        animationSpec = tween(durationMillis = 320),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(
+                        animationSpec = tween(
+                            durationMillis = 220,
+                            delayMillis = 60,
+                        ),
+                    ),
+                    exit = shrinkVertically(
+                        animationSpec = tween(durationMillis = 260),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(
+                        animationSpec = tween(durationMillis = 160),
+                    ),
+                ) {
+                    Column {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        DiagnosticLogCard(
+                            state = diagnosticState,
+                            onToggleCollection = {
+                                viewModel.setDiagnosticCollectionEnabled(!diagnosticState.collecting)
+                            },
+                            onShowHistory = {
+                                showDiagnosticHistory = true
+                                viewModel.loadDiagnosticLogHistory()
+                            },
+                            onShowInfo = { showDiagnosticInfo = true },
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PlayBillingDiagnosticsCard(
+                            status = playBillingStatus,
+                            onRefresh = viewModel::refreshPlayBillingCountry,
+                        )
+                    }
+                }
+
+        }
+        val copyright: @Composable () -> Unit = {
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = stringResource(R.string.about_copyright),
+                    style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+        }
+        if (twoColumns) {
+            Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            SideEdgeTab(
+                fromLeft = true,
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                onClick = onBack,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+            // The two columns close together in the middle: the left one
+            // against the gap from the left, the right one from the right.
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    Column(
+                        modifier = Modifier.width(ABOUT_LEFT_WIDTH),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        // The logo and its name bigger: the column is theirs.
+                        val d = androidx.compose.ui.platform.LocalDensity.current
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.ui.platform.LocalDensity provides
+                                androidx.compose.ui.unit.Density(d.density * 1.35f, d.fontScale),
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) { brand() }
+                        }
+                        // The cards apart from the slogan, the copyright close under them.
+                        Spacer(modifier = Modifier.height(48.dp))
+                        versionCard()
+                        Spacer(modifier = Modifier.height(24.dp))
+                        Text(
+                            text = stringResource(R.string.about_copyright),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(ABOUT_COLUMNS_GAP))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScrollWithCues(rememberScrollState()),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    // The links (the version card stands on the left).
+                    Column(modifier = Modifier.width(ABOUT_RIGHT_WIDTH)) {
+                        details()
+                    }
+                }
+            }
+            }
+            }
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -221,128 +464,12 @@ fun AboutScreen(
                 .verticalScrollWithCues(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // New Year: the logo wears the hat (pull it off: a hand puts it
-            // back, the first time an achievement); held, the diagnostics.
-            val newYearHat = com.tobevpn.app.newyear.NewYear.state.collectAsStateWithLifecycle().value.let { it.active && it.outfit }
+            brand()
             Spacer(modifier = Modifier.height(24.dp))
-            com.tobevpn.app.newyear.AboutLogo(
-                hatOn = newYearHat,
-                onLongPress = { viewModel.toggleDiagnosticMode() },
-                onHatAchievement = {
-                    hatEarned = true
-                },
-                holdMillis = DIAGNOSTIC_HOLD_DURATION_MS,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.app_name),
-                style = fixedLayoutTextStyle(MaterialTheme.typography.headlineSmall),
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = stringResource(R.string.about_slogan),
-                style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    SettingsUpdateCheckRow(onWhatsNew = { showWhatsNew = true })
-                    Spacer(modifier = Modifier.height(10.dp))
-                    SpecRow(stringResource(R.string.xray), xrayVersion ?: "…")
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    AboutLinkRow(
-                        icon = Icons.Filled.Campaign,
-                        title = stringResource(R.string.about_news_title),
-                        onClick = { openLink(newsLink) },
-                    )
-                    AboutLinkRow(
-                        icon = Icons.Filled.PrivacyTip,
-                        title = stringResource(R.string.about_privacy_title),
-                        onClick = { openLink(privacyLink) },
-                    )
-                    AboutLinkRow(
-                        icon = Icons.Outlined.DeleteOutline,
-                        title = stringResource(R.string.about_delete_title),
-                        onClick = { openLink(deleteLink) },
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = diagnosticState.debugModeEnabled,
-                enter = expandVertically(
-                    animationSpec = tween(durationMillis = 320),
-                    expandFrom = Alignment.Top,
-                ) + fadeIn(
-                    animationSpec = tween(
-                        durationMillis = 220,
-                        delayMillis = 60,
-                    ),
-                ),
-                exit = shrinkVertically(
-                    animationSpec = tween(durationMillis = 260),
-                    shrinkTowards = Alignment.Top,
-                ) + fadeOut(
-                    animationSpec = tween(durationMillis = 160),
-                ),
-            ) {
-                Column {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    DiagnosticLogCard(
-                        state = diagnosticState,
-                        onToggleCollection = {
-                            viewModel.setDiagnosticCollectionEnabled(!diagnosticState.collecting)
-                        },
-                        onShowHistory = {
-                            showDiagnosticHistory = true
-                            viewModel.loadDiagnosticLogHistory()
-                        },
-                        onShowInfo = { showDiagnosticInfo = true },
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    PlayBillingDiagnosticsCard(
-                        status = playBillingStatus,
-                        onRefresh = viewModel::refreshPlayBillingCountry,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                text = stringResource(R.string.about_copyright),
-                style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(24.dp))
+            versionCard()
+            details()
+            copyright()
+        }
         }
     }
     com.tobevpn.app.newyear.AchievementBanner(
@@ -637,12 +764,6 @@ private fun PlayBillingDiagnosticsCard(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.play_diag_account_hint),
-                style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             if (status.distribution) {
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedButton(
@@ -786,6 +907,11 @@ private fun DiagnosticInfoParagraph(
 private val DIAGNOSTIC_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("dd.MM.yyyy")
 private const val DIAGNOSTIC_HOLD_DURATION_MS = 1_000L
+
+/** A large tablet: the two columns of About, side by side in the middle. */
+private val ABOUT_LEFT_WIDTH = 380.dp
+private val ABOUT_RIGHT_WIDTH = 400.dp
+private val ABOUT_COLUMNS_GAP = 104.dp
 
 @Composable
 private fun SpecRow(label: String, value: String) {

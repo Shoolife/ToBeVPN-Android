@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -102,6 +105,7 @@ fun NotificationsScreen(
     // The list and the placeholders swap with a fade, as on every screen.
     val refreshSwap = rememberRefreshSwap(userRefreshing)
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             NotificationsTopBar(
@@ -184,6 +188,21 @@ fun NotificationsScreen(
             }
         }
     }
+    if (com.tobevpn.app.presentation.theme.isLargeTabletLayout()) {
+        com.tobevpn.app.presentation.settings.SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
+    }
 }
 
 /** One announcement with its full text. */
@@ -197,6 +216,7 @@ fun NotificationDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             NotificationsTopBar(
@@ -276,6 +296,21 @@ fun NotificationDetailScreen(
                 }
             }
         }
+    }
+    if (com.tobevpn.app.presentation.theme.isLargeTabletLayout()) {
+        com.tobevpn.app.presentation.settings.SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 }
 
@@ -394,6 +429,28 @@ private fun NotificationsTopBar(
     actions: @Composable () -> Unit = {},
 ) {
     val contentColor = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurface else Color.Black
+    // A large tablet: the title in the middle; back is a tab at the side.
+    if (com.tobevpn.app.presentation.theme.isLargeTabletLayout()) {
+        androidx.compose.material3.CenterAlignedTopAppBar(
+            title = {
+                Text(
+                    text = title,
+                    style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            actions = { actions() },
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                titleContentColor = contentColor,
+                actionIconContentColor = contentColor,
+            ),
+        )
+        return
+    }
     TopAppBar(
         title = {
             Text(

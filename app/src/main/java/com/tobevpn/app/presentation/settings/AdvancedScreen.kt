@@ -20,6 +20,15 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -279,8 +288,25 @@ fun AdvancedScreen(
         }
     }
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title alone in the middle (back is a tab at the side).
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.settings_advanced),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -303,113 +329,150 @@ fun AdvancedScreen(
             )
         },
     ) { paddingValues ->
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+        val viewportHeight = maxHeight
         Column(
             modifier = Modifier
+                // A large tablet: a narrower column in the middle of the screen.
+                .then(if (largeTablet) Modifier.widthIn(max = 1040.dp) else Modifier)
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
-                .verticalScrollWithCues(rememberScrollState()),
+                .padding(horizontal = if (largeTablet) 72.dp else 16.dp)
+                .verticalScrollWithCues(rememberScrollState())
+                .then(if (largeTablet) Modifier.heightIn(min = viewportHeight) else Modifier),
+            verticalArrangement = if (largeTablet) Arrangement.Center else Arrangement.Top,
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = authState is AuthState.Authenticated) {
-                            showDevicesSheet = true
-                            // The screen fetched the list when it opened.
-                            viewModel.refreshLinkedDevicesIfStale()
-                        }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.devices_title),
-                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleMedium),
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isSystemInDarkTheme()) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                Color.Black
-                            },
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (authState is AuthState.Authenticated) {
-                                stringResource(R.string.devices_manage_hint)
-                            } else {
-                                stringResource(R.string.devices_sign_in_hint)
-                            },
-                            style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = if (authState is AuthState.Authenticated) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.outline
-                        },
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // The phone's VPN pauses at home while the router carries it.
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                TextStyleToggleRow(
-                    title = stringResource(R.string.pause_at_home_title),
-                    description = stringResource(R.string.pause_at_home_description),
-                    checked = pauseAtHomeRouter,
-                    onCheckedChange = viewModel::setPauseAtHomeRouter,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            AppFilterRow(state = appFilterState, onClick = onNavigateToAppFilter)
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            ServerPingTimeoutCard(
-                valueSeconds = serverPingTimeoutSeconds,
-                onValueChangeFinished = viewModel::setServerPingTimeoutSeconds,
-            )
-
-            if (authState is AuthState.Authenticated) {
-                Spacer(modifier = Modifier.height(16.dp))
+            val leftBlocks: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        EmailInput(
-                            savedEmail = savedEmail,
-                            emailSaveResult = emailSaveResult,
-                            onSave = { viewModel.saveEmail(it) },
-                            onClearResult = { viewModel.clearEmailResult() },
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = authState is AuthState.Authenticated) {
+                                showDevicesSheet = true
+                                // The screen fetched the list when it opened.
+                                viewModel.refreshLinkedDevicesIfStale()
+                            }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.devices_title),
+                                style = fixedLayoutTextStyle(MaterialTheme.typography.titleMedium),
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isSystemInDarkTheme()) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    Color.Black
+                                },
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (authState is AuthState.Authenticated) {
+                                    stringResource(R.string.devices_manage_hint)
+                                } else {
+                                    stringResource(R.string.devices_sign_in_hint)
+                                },
+                                style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = if (authState is AuthState.Authenticated) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            },
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // The phone's VPN pauses at home while the router carries it.
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    TextStyleToggleRow(
+                        title = stringResource(R.string.pause_at_home_title),
+                        description = stringResource(R.string.pause_at_home_description),
+                        checked = pauseAtHomeRouter,
+                        onCheckedChange = viewModel::setPauseAtHomeRouter,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                AppFilterRow(state = appFilterState, onClick = onNavigateToAppFilter)
+            }
+            val rightBlocks: @Composable () -> Unit = {
+                ServerPingTimeoutCard(
+                    valueSeconds = serverPingTimeoutSeconds,
+                    onValueChangeFinished = viewModel::setServerPingTimeoutSeconds,
+                )
+
+                if (authState is AuthState.Authenticated) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            EmailInput(
+                                savedEmail = savedEmail,
+                                emailSaveResult = emailSaveResult,
+                                onSave = { viewModel.saveEmail(it) },
+                                onClearResult = { viewModel.clearEmailResult() },
+                            )
+                        }
+                    }
+                }
+            }
+            if (largeTablet) {
+                // A large tablet: two columns, devices, the router and apps on
+                // the left, the check's timeout and the email on the right.
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(modifier = Modifier.weight(1f)) { leftBlocks() }
+                    Column(modifier = Modifier.weight(1f)) { rightBlocks() }
+                }
+            } else {
+                leftBlocks()
+                Spacer(modifier = Modifier.height(16.dp))
+                rightBlocks()
             }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+        }
+    }
+    if (largeTablet) {
+        SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 
     // The sheet is composed hidden a moment after this screen came in, so
@@ -1062,6 +1125,13 @@ private fun LinkedDevicesSheetBody(
     val refreshSwap = rememberRefreshSwap(refreshing)
     val refreshActive = refreshSwap.refreshing
     val swapFade = Modifier.graphicsLayer { alpha = refreshSwap.alpha }
+    // Fades a single card without a layer of its own: a layer as big as the
+    // card cut the frost's rim (half of it lies outside) while fading, so the
+    // rim flickered.
+    val swapFadeCard = Modifier.graphicsLayer {
+        alpha = refreshSwap.alpha
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+    }
     val canLinkMoreDevices = state.maxDevices == 0 || devicesCount < state.maxDevices
     // The sheet has its own Android window, so use the effective in-app theme
     // instead of the device theme for the sheet and all of its controls.
@@ -1154,6 +1224,14 @@ private fun LinkedDevicesSheetBody(
         }
     }
     val otherDevicesTopFadeAlpha = otherDevicesScrollState.startEdgeFade(enabled = !refreshActive)
+    // A large tablet: the routers' tiles scroll on their own under the fixed top.
+    val routersScrollState = rememberScrollState()
+    LaunchedEffect(refreshActive) {
+        if (refreshActive) routersScrollState.scrollTo(0)
+    }
+    val keepSheetStillAtRoutersBounds = remember(routersScrollState) { keepSheetStillAt(routersScrollState) }
+    val routersTopFadeAlpha = routersScrollState.startEdgeFade(enabled = !refreshActive)
+    val routersBottomFadeAlpha = routersScrollState.endEdgeFade(enabled = !refreshActive)
     val otherDevicesBottomFadeAlpha = otherDevicesScrollState.endEdgeFade(enabled = !refreshActive)
     // The content moves with the sheet as one piece: its own fade and
     // offset made a second motion after the sheet had nearly stopped.
@@ -1184,17 +1262,11 @@ private fun LinkedDevicesSheetBody(
                 .height(sheetBodyHeight),
         ) {
             AppScaledContent {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .navigationBarsPadding()
-                        .padding(bottom = 8.dp),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                    ) {
+                // A large tablet: two columns: on the left the heading, its
+                // buttons, this device and the routers; on the right the other
+                // devices, their list the whole height.
+                val twoColumns = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+                val header: @Composable () -> Unit = {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Top,
@@ -1297,12 +1369,9 @@ private fun LinkedDevicesSheetBody(
                             modifier = Modifier.clickable { onClearError() },
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-                    HorizontalDivider()
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Column(swapFade) {
+                }
+                val thisAndRouters: @Composable ColumnScope.() -> Unit = {
+                    Column(if (twoColumns) Modifier else swapFade) {
                         if (refreshActive) {
                             Text(
                                 text = stringResource(R.string.devices_this_device),
@@ -1313,10 +1382,13 @@ private fun LinkedDevicesSheetBody(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(modifier = Modifier.height(12.dp))
+                            Box(if (twoColumns) swapFadeCard else Modifier) {
                             LinkedDeviceLoadingCard(
                                 alpha = refreshPlaceholderAlpha,
                                 isCurrent = true,
+                                matchTextHeight = twoColumns,
                             )
+                            }
                             Spacer(modifier = Modifier.height(20.dp))
                         } else {
                             currentDevice?.let { device ->
@@ -1329,18 +1401,20 @@ private fun LinkedDevicesSheetBody(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
+                                Box(if (twoColumns) swapFadeCard else Modifier) {
                                 LinkedDeviceCard(
                                     device = device,
                                     isCurrent = true,
                                     isBusy = false,
                                     onDisconnect = askDisconnect,
                                 )
+                                }
                                 Spacer(modifier = Modifier.height(20.dp))
                             }
                         }
                     }
 
-                    Column(swapFade) {
+                    Column(if (twoColumns) Modifier.weight(1f, fill = false) else swapFade) {
                         // The routers keep their section while refreshing, with placeholders.
                         if (routerDevices.isNotEmpty() || gatewayHere != null) {
                             Text(
@@ -1358,53 +1432,132 @@ private fun LinkedDevicesSheetBody(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                if (refreshActive) {
-                                    repeat(routerDevices.size + (if (gatewayHere != null) 1 else 0)) {
-                                        LinkedDeviceLoadingCard(alpha = refreshPlaceholderAlpha, isCurrent = false)
+                            if (twoColumns) {
+                                // A large tablet: the routers as tiles, two to a row, as the other devices.
+                                val routerHereMeta = if (gatewayHere != null) {
+                                    when {
+                                        linkedHere != null -> listOfNotNull(
+                                            routerHere.model?.takeIf { it != linkedHere.name },
+                                            stringResource(R.string.router_this_network),
+                                        ).joinToString(" • ")
+                                        notCurrent.any { it.inferredKind() == DeviceKind.Router && isRouterHere(it) } ->
+                                            stringResource(R.string.router_card_installed)
+                                        routerHere.openWrt -> stringResource(R.string.router_card_protect_home)
+                                        routerHere.firmware == "keenetic" -> stringResource(R.string.router_card_keenetic)
+                                        else -> gatewayHere
+                                    }
+                                } else ""
+                                val routerHereTitle = if (gatewayHere != null) {
+                                    linkedHere?.name ?: routerHere.model ?: stringResource(R.string.router_not_detected)
+                                } else ""
+                                val otherNetwork = stringResource(R.string.router_other_network)
+                                val items: List<@Composable () -> Unit> = if (refreshActive) {
+                                    List(routerDevices.size + (if (gatewayHere != null) 1 else 0)) {
+                                        { LinkedDeviceLoadingTile(alpha = refreshPlaceholderAlpha) }
                                     }
                                 } else {
-                                    if (gatewayHere != null) {
-                                        RouterHereCard(
-                                            title = linkedHere?.name ?: routerHere.model
-                                                ?: stringResource(R.string.router_not_detected),
-                                            meta = when {
-                                                linkedHere != null -> listOfNotNull(
-                                                    routerHere.model?.takeIf { it != linkedHere.name },
-                                                    stringResource(R.string.router_this_network),
-                                                ).joinToString(" • ")
-                                                // ToBeVPN runs on it, set up from another device.
-                                                notCurrent.any { it.inferredKind() == DeviceKind.Router && isRouterHere(it) } ->
-                                                    stringResource(R.string.router_card_installed)
-                                                routerHere.openWrt -> stringResource(R.string.router_card_protect_home)
-                                                routerHere.firmware == "keenetic" -> stringResource(R.string.router_card_keenetic)
-                                                else -> gatewayHere
-                                            },
-                                            // The sheet slides away first, then the Router
-                                            // section comes in; it slides back on return.
-                                            onClick = {
-                                                // The sheet is part of this screen: it
-                                                // leaves with it and is there on return.
-                                                onOpenRouter()
-                                            },
-                                        )
+                                    listOfNotNull<@Composable () -> Unit>(
+                                        if (gatewayHere != null) {
+                                            { RouterHereTile(title = routerHereTitle, meta = routerHereMeta, onClick = onOpenRouter) }
+                                        } else null,
+                                    ) + routerDevices.map { device ->
+                                        {
+                                            LinkedDeviceTile(
+                                                device = device,
+                                                isBusy = state.busyDeviceId == device.deviceId,
+                                                onDisconnect = askDisconnect,
+                                                subtitle = if (gatewayHere != null) otherNetwork else null,
+                                            )
+                                        }
                                     }
-                                    routerDevices.forEach { device ->
-                                        LinkedDeviceCard(
-                                            device = device,
-                                            isCurrent = false,
-                                            isBusy = state.busyDeviceId == device.deviceId,
-                                            onDisconnect = askDisconnect,
-                                            subtitle = if (gatewayHere != null) stringResource(R.string.router_other_network) else null,
-                                        )
+                                }
+                                // Only the tiles scroll (the heading, buttons and this
+                                // device stay put), faded at the edges, with arrows.
+                                Box(modifier = Modifier.weight(1f, fill = false).fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .verticalFadingEdges(
+                                                topAlpha = routersTopFadeAlpha,
+                                                bottomAlpha = routersBottomFadeAlpha,
+                                                fadeHeight = 38.dp,
+                                            )
+                                            .nestedScroll(keepSheetStillAtRoutersBounds)
+                                            .verticalScroll(routersScrollState)
+                                            .then(swapFadeCard)
+                                            .padding(bottom = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        items.chunked(2).forEach { pair ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                pair.forEach { item -> Box(modifier = Modifier.weight(1f).fillMaxHeight()) { item() } }
+                                                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                    VerticalScrollEdgeArrow(
+                                        alpha = routersTopFadeAlpha,
+                                        isTop = true,
+                                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp),
+                                    )
+                                    VerticalScrollEdgeArrow(
+                                        alpha = routersBottomFadeAlpha,
+                                        isTop = false,
+                                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
+                                    )
+                                }
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    if (refreshActive) {
+                                        repeat(routerDevices.size + (if (gatewayHere != null) 1 else 0)) {
+                                            LinkedDeviceLoadingCard(alpha = refreshPlaceholderAlpha, isCurrent = false)
+                                        }
+                                    } else {
+                                        if (gatewayHere != null) {
+                                            RouterHereCard(
+                                                title = linkedHere?.name ?: routerHere.model
+                                                    ?: stringResource(R.string.router_not_detected),
+                                                meta = when {
+                                                    linkedHere != null -> listOfNotNull(
+                                                        routerHere.model?.takeIf { it != linkedHere.name },
+                                                        stringResource(R.string.router_this_network),
+                                                    ).joinToString(" • ")
+                                                    // ToBeVPN runs on it, set up from another device.
+                                                    notCurrent.any { it.inferredKind() == DeviceKind.Router && isRouterHere(it) } ->
+                                                        stringResource(R.string.router_card_installed)
+                                                    routerHere.openWrt -> stringResource(R.string.router_card_protect_home)
+                                                    routerHere.firmware == "keenetic" -> stringResource(R.string.router_card_keenetic)
+                                                    else -> gatewayHere
+                                                },
+                                                // The sheet slides away first, then the Router
+                                                // section comes in; it slides back on return.
+                                                onClick = {
+                                                    // The sheet is part of this screen: it
+                                                    // leaves with it and is there on return.
+                                                    onOpenRouter()
+                                                },
+                                            )
+                                        }
+                                        routerDevices.forEach { device ->
+                                            LinkedDeviceCard(
+                                                device = device,
+                                                isCurrent = false,
+                                                isBusy = state.busyDeviceId == device.deviceId,
+                                                onDisconnect = askDisconnect,
+                                                subtitle = if (gatewayHere != null) stringResource(R.string.router_other_network) else null,
+                                            )
+                                        }
                                     }
                                 }
                             }
                             Spacer(modifier = Modifier.height(20.dp))
                         }
                     }
-
-                    // Fades with the blocks above it: it moves when they swap.
+                }
+                val otherTitle: @Composable () -> Unit = {
                     Text(
                         text = stringResource(R.string.devices_other_devices),
                         style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall),
@@ -1414,9 +1567,8 @@ private fun LinkedDevicesSheetBody(
                         overflow = TextOverflow.Ellipsis,
                         modifier = swapFade,
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    }
-
+                }
+                val otherList: @Composable ColumnScope.() -> Unit = {
                     if (!refreshActive && otherDevices.isEmpty()) {
                         Text(
                             text = stringResource(R.string.devices_empty),
@@ -1487,6 +1639,153 @@ private fun LinkedDevicesSheetBody(
                         }
                     }
                 }
+                if (twoColumns) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding()
+                            .padding(bottom = 8.dp),
+                    ) {
+                        // The other devices on the left, the heading, this device and the routers on the right.
+                        Column(
+                            modifier = Modifier
+                                .weight(1.35f)
+                                .fillMaxHeight(),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // Stays put while the list refreshes (only the tiles swap).
+                                Text(
+                                    text = stringResource(R.string.devices_other_devices),
+                                    // A little smaller than «Устройства» opposite.
+                                    style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge),
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                // The count in the column's top right corner.
+                                if (otherDevices.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                                    ) {
+                                        Text(
+                                            text = otherDevices.size.toString(),
+                                            style = fixedLayoutTextStyle(MaterialTheme.typography.labelLarge),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            if (!refreshActive && otherDevices.isEmpty()) {
+                                otherList()
+                            } else {
+                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .verticalFadingEdges(
+                                                topAlpha = otherDevicesTopFadeAlpha,
+                                                bottomAlpha = otherDevicesBottomFadeAlpha,
+                                                fadeHeight = 38.dp,
+                                            )
+                                            .nestedScroll(keepSheetStillAtListBounds)
+                                            .verticalScroll(otherDevicesScrollState)
+                                            .then(swapFade)
+                                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        val tiles: List<LinkedDeviceDto?> = if (refreshActive) List(4) { null } else otherDevices
+                                        tiles.chunked(2).forEach { pair ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                pair.forEach { device ->
+                                                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                                        if (device == null) {
+                                                            LinkedDeviceLoadingTile(alpha = refreshPlaceholderAlpha)
+                                                        } else {
+                                                            LinkedDeviceTile(
+                                                                device = device,
+                                                                isBusy = state.busyDeviceId == device.deviceId,
+                                                                onDisconnect = askDisconnect,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                    VerticalScrollEdgeArrow(
+                                        alpha = otherDevicesTopFadeAlpha,
+                                        isTop = true,
+                                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp),
+                                    )
+                                    VerticalScrollEdgeArrow(
+                                        alpha = otherDevicesBottomFadeAlpha,
+                                        isTop = false,
+                                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .padding(vertical = 8.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant),
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .padding(horizontal = 24.dp),
+                        ) {
+                            header()
+                            Spacer(modifier = Modifier.height(20.dp))
+                            HorizontalDivider()
+                            Spacer(modifier = Modifier.height(20.dp))
+                            thisAndRouters()
+                        }
+                    }
+                } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding()
+                        .padding(bottom = 8.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
+                    ) {
+                    header()
+
+                    Spacer(modifier = Modifier.height(20.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    thisAndRouters()
+
+                    // Fades with the blocks above it: it moves when they swap.
+                    otherTitle()
+                    Spacer(modifier = Modifier.height(8.dp))
+                    }
+
+                    otherList()
+                }
+                }
             }
         }
     }
@@ -1524,6 +1823,8 @@ private fun deviceRefreshPlaceholderAlpha(): Float {
 private fun LinkedDeviceLoadingCard(
     alpha: Float,
     isCurrent: Boolean,
+    // The bars as tall as the real lines of text, so the card is as tall as the real one.
+    matchTextHeight: Boolean = false,
 ) {
     val isDark = LocalAppDarkTheme.current
     val placeholderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
@@ -1555,21 +1856,41 @@ private fun LinkedDeviceLoadingCard(
             )
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.56f)
-                        .height(18.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(placeholderColor),
-                )
-                Spacer(modifier = Modifier.height(7.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.38f)
-                        .height(15.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(placeholderColor),
-                )
+                if (matchTextHeight) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.56f)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(placeholderColor),
+                    ) {
+                        Text(" ", style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall), color = Color.Transparent)
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.38f)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(placeholderColor),
+                    ) {
+                        Text(" ", style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium), color = Color.Transparent)
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.56f)
+                            .height(18.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(placeholderColor),
+                    )
+                    Spacer(modifier = Modifier.height(7.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.38f)
+                            .height(15.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(placeholderColor),
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(16.dp))
             Box(
@@ -2222,6 +2543,234 @@ private fun UnlinkDeviceDialog(
 }
 
 /** The device type as a rounded icon tile, as on PC. */
+/**
+ * A large tablet's other device: a tile (two to a row) with its icon large,
+ * the name over two lines, the kind and when it was last seen; its
+ * «Отключить» (as on the rows) in the top corner, beside the icon.
+ */
+@Composable
+private fun LinkedDeviceTile(
+    device: LinkedDeviceDto,
+    isBusy: Boolean,
+    onDisconnect: (String) -> Unit,
+    subtitle: String? = null,
+) {
+    val isDark = LocalAppDarkTheme.current
+    Card(
+        modifier = Modifier.fillMaxSize(),
+        shape = RoundedCornerShape(18.dp),
+        colors = if (isDark) {
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        } else {
+            CardDefaults.cardColors(containerColor = BrandSoftCardFill)
+        },
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = when (device.inferredKind()) {
+                            DeviceKind.Tv -> Icons.Outlined.Tv
+                            DeviceKind.Desktop -> Icons.Outlined.Computer
+                            DeviceKind.Router -> Icons.Outlined.Router
+                            DeviceKind.Phone, DeviceKind.Generic -> Icons.Outlined.Smartphone
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                FilledTonalButton(
+                    onClick = { onDisconnect(device.deviceId) },
+                    enabled = !isBusy,
+                    modifier = Modifier.widthIn(min = 44.dp).defaultMinSize(minWidth = 44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.68f),
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    if (isBusy) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        // Only the icon: the button keeps its shape and colour.
+                        Icon(
+                            imageVector = Icons.Default.LinkOff,
+                            contentDescription = stringResource(R.string.devices_disconnect),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = deviceTitle(device),
+                style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall),
+                fontWeight = FontWeight.SemiBold,
+                color = if (isDark) MaterialTheme.colorScheme.onSurface else Color.Black,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle ?: deviceSubtitle(device),
+                style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val timestamp = device.lastSeenAt ?: device.linkedAt
+            if (timestamp != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.devices_last_active, formatDeviceDate(timestamp)),
+                    style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** Keeps the sheet still when a list inside it is dragged past its ends. */
+private fun keepSheetStillAt(state: androidx.compose.foundation.ScrollState): NestedScrollConnection =
+    object : NestedScrollConnection {
+        private fun beyond(deltaY: Float): Float {
+            val pastTop = state.value == 0 && deltaY > 0f
+            val pastBottom = state.value == state.maxValue && deltaY < 0f
+            return if (pastTop || pastBottom) deltaY else 0f
+        }
+        override fun onPreScroll(available: Offset, source: NestedScrollSource) = Offset(0f, beyond(available.y))
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = Offset(0f, beyond(available.y))
+        override suspend fun onPreFling(available: Velocity) = Velocity(0f, beyond(available.y))
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity) = Velocity(0f, beyond(available.y))
+    }
+
+/** A large tablet: a tile's placeholder while the list refreshes, shaped as a tile. */
+@Composable
+private fun LinkedDeviceLoadingTile(alpha: Float) {
+    val isDark = LocalAppDarkTheme.current
+    val placeholderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+    Card(
+        modifier = Modifier.fillMaxSize(),
+        shape = RoundedCornerShape(18.dp),
+        colors = if (isDark) {
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        } else {
+            CardDefaults.cardColors(containerColor = BrandSoftCardFill)
+        },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp).alpha(alpha)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(placeholderColor),
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .size(width = 44.dp, height = 36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(placeholderColor),
+                )
+            }
+            // The bars as tall as the real tile's lines, so the tile is as tall as a real one.
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.62f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(placeholderColor),
+            ) {
+                Text(" ", style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall), color = Color.Transparent)
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.42f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(placeholderColor),
+            ) {
+                Text(" ", style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium), color = Color.Transparent)
+            }
+        }
+    }
+}
+
+/** A large tablet: the router of this network as a tile; opens the Router section. */
+@Composable
+private fun RouterHereTile(title: String, meta: String, onClick: () -> Unit) {
+    val isDark = LocalAppDarkTheme.current
+    Card(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        colors = if (isDark) {
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        } else {
+            CardDefaults.cardColors(containerColor = BrandSoftCardFill)
+        },
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Router,
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = title,
+                style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall),
+                fontWeight = FontWeight.SemiBold,
+                color = if (isDark) MaterialTheme.colorScheme.onSurface else Color.Black,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = meta,
+                style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 private fun DeviceKindIcon(kind: DeviceKind) {
     Box(

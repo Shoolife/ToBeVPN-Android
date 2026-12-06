@@ -21,6 +21,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -196,8 +200,25 @@ fun SettingsTransferScreen(
         }
     }
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title alone in the middle (back is a tab at the side).
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.settings_transfer_title),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -221,138 +242,152 @@ fun SettingsTransferScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+        val viewportHeight = maxHeight
         Column(
             modifier = Modifier
+                // A large tablet: not wider than the other screens' content, in the middle.
+                .then(if (largeTablet) Modifier.widthIn(max = 880.dp) else Modifier)
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
-                .verticalScrollWithCues(rememberScrollState()),
+                .padding(horizontal = if (largeTablet) 72.dp else 16.dp)
+                .verticalScrollWithCues(rememberScrollState())
+                // A large tablet: in the middle of the screen (it still scrolls when taller).
+                .then(if (largeTablet) Modifier.heightIn(min = viewportHeight) else Modifier),
+            verticalArrangement = if (largeTablet) Arrangement.Center else Arrangement.Top,
         ) {
             PrivacyNotice()
             Spacer(Modifier.height(16.dp))
 
-            TransferCard(
-                title = stringResource(R.string.settings_transfer_export_title),
-                description = stringResource(R.string.settings_transfer_export_description),
-                icon = Icons.Filled.UploadFile,
-                accent = VpnBlue,
-            ) {
-                ExportOptionsSummary(
-                    selection = exportSelection,
-                    isAdmin = isAdmin,
-                    expanded = exportOptionsExpanded,
-                    onToggle = { exportOptionsExpanded = !exportOptionsExpanded },
-                )
-                AnimatedVisibility(
-                    visible = exportOptionsExpanded,
-                    enter = fadeIn(
-                        animationSpec = tween(EXPORT_OPTIONS_ANIMATION_MS),
-                    ) + expandVertically(
-                        animationSpec = tween(
-                            durationMillis = EXPORT_OPTIONS_ANIMATION_MS,
-                            easing = FastOutSlowInEasing,
-                        ),
-                    ),
-                    exit = fadeOut(
-                        animationSpec = tween(EXPORT_OPTIONS_ANIMATION_MS),
-                    ) + shrinkVertically(
-                        animationSpec = tween(
-                            durationMillis = EXPORT_OPTIONS_ANIMATION_MS,
-                            easing = FastOutSlowInEasing,
-                        ),
-                    ),
+            val exportCard: @Composable () -> Unit = {
+                TransferCard(
+                    title = stringResource(R.string.settings_transfer_export_title),
+                    description = stringResource(R.string.settings_transfer_export_description),
+                    icon = Icons.Filled.UploadFile,
+                    accent = VpnBlue,
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                    ExportOptionsSummary(
+                        selection = exportSelection,
+                        isAdmin = isAdmin,
+                        expanded = exportOptionsExpanded,
+                        onToggle = { exportOptionsExpanded = !exportOptionsExpanded },
+                    )
+                    AnimatedVisibility(
+                        visible = exportOptionsExpanded,
+                        enter = fadeIn(
+                            animationSpec = tween(EXPORT_OPTIONS_ANIMATION_MS),
+                        ) + expandVertically(
+                            animationSpec = tween(
+                                durationMillis = EXPORT_OPTIONS_ANIMATION_MS,
+                                easing = FastOutSlowInEasing,
+                            ),
+                        ),
+                        exit = fadeOut(
+                            animationSpec = tween(EXPORT_OPTIONS_ANIMATION_MS),
+                        ) + shrinkVertically(
+                            animationSpec = tween(
+                                durationMillis = EXPORT_OPTIONS_ANIMATION_MS,
+                                easing = FastOutSlowInEasing,
+                            ),
+                        ),
                     ) {
-                        TransferChoiceRow(
-                            icon = Icons.Filled.Language,
-                            title = stringResource(R.string.settings_transfer_language),
-                            description = stringResource(R.string.settings_transfer_language_desc),
-                            checked = exportLanguage,
-                            onCheckedChange = { exportLanguage = it },
-                        )
-                        TransferChoiceRow(
-                            icon = Icons.Filled.Palette,
-                            title = stringResource(R.string.settings_transfer_theme),
-                            description = stringResource(R.string.settings_transfer_theme_desc),
-                            checked = exportTheme,
-                            onCheckedChange = { exportTheme = it },
-                        )
-                        TransferChoiceRow(
-                            icon = Icons.Filled.OpenInFull,
-                            title = stringResource(R.string.settings_transfer_display),
-                            description = stringResource(R.string.settings_transfer_display_desc),
-                            checked = exportDisplay,
-                            onCheckedChange = { exportDisplay = it },
-                        )
-                        TransferChoiceRow(
-                            icon = Icons.Filled.Apps,
-                            title = stringResource(R.string.settings_transfer_apps),
-                            description = stringResource(R.string.settings_transfer_apps_desc),
-                            checked = exportApps,
-                            onCheckedChange = { exportApps = it },
-                        )
-                        TransferChoiceRow(
-                            icon = Icons.Filled.Timer,
-                            title = stringResource(R.string.settings_transfer_server_check),
-                            description = stringResource(R.string.settings_transfer_server_check_desc),
-                            checked = exportServerCheck,
-                            onCheckedChange = { exportServerCheck = it },
-                        )
-                        if (isAdmin) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        ) {
                             TransferChoiceRow(
-                                icon = Icons.Filled.Dns,
-                                title = stringResource(R.string.settings_transfer_server_list_view),
-                                description = stringResource(R.string.settings_transfer_server_list_view_desc),
-                                checked = exportServerListView,
-                                onCheckedChange = { exportServerListView = it },
+                                icon = Icons.Filled.Language,
+                                title = stringResource(R.string.settings_transfer_language),
+                                description = stringResource(R.string.settings_transfer_language_desc),
+                                checked = exportLanguage,
+                                onCheckedChange = { exportLanguage = it },
                             )
+                            TransferChoiceRow(
+                                icon = Icons.Filled.Palette,
+                                title = stringResource(R.string.settings_transfer_theme),
+                                description = stringResource(R.string.settings_transfer_theme_desc),
+                                checked = exportTheme,
+                                onCheckedChange = { exportTheme = it },
+                            )
+                            TransferChoiceRow(
+                                icon = Icons.Filled.OpenInFull,
+                                title = stringResource(R.string.settings_transfer_display),
+                                description = stringResource(R.string.settings_transfer_display_desc),
+                                checked = exportDisplay,
+                                onCheckedChange = { exportDisplay = it },
+                            )
+                            TransferChoiceRow(
+                                icon = Icons.Filled.Apps,
+                                title = stringResource(R.string.settings_transfer_apps),
+                                description = stringResource(R.string.settings_transfer_apps_desc),
+                                checked = exportApps,
+                                onCheckedChange = { exportApps = it },
+                            )
+                            TransferChoiceRow(
+                                icon = Icons.Filled.Timer,
+                                title = stringResource(R.string.settings_transfer_server_check),
+                                description = stringResource(R.string.settings_transfer_server_check_desc),
+                                checked = exportServerCheck,
+                                onCheckedChange = { exportServerCheck = it },
+                            )
+                            if (isAdmin) {
+                                TransferChoiceRow(
+                                    icon = Icons.Filled.Dns,
+                                    title = stringResource(R.string.settings_transfer_server_list_view),
+                                    description = stringResource(R.string.settings_transfer_server_list_view_desc),
+                                    checked = exportServerListView,
+                                    onCheckedChange = { exportServerListView = it },
+                                )
+                            }
                         }
                     }
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                        createDocument.launch("ToBeVPN-settings-$date.json")
-                    },
-                    enabled = exportSelection.hasAny && !state.isBusy,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = primaryButtonColors,
-                ) {
-                    Text(stringResource(R.string.settings_transfer_export_action))
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                            createDocument.launch("ToBeVPN-settings-$date.json")
+                        },
+                        enabled = exportSelection.hasAny && !state.isBusy,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = primaryButtonColors,
+                    ) {
+                        Text(stringResource(R.string.settings_transfer_export_action))
+                    }
                 }
             }
+            val importCard: @Composable () -> Unit = {
+                TransferCard(
+                    title = stringResource(R.string.settings_transfer_import_title),
+                    description = stringResource(R.string.settings_transfer_import_description),
+                    icon = Icons.Filled.FileOpen,
+                    accent = SettingsTransferAccent,
+                ) {
+                    OutlinedButton(
+                        onClick = { openDocument.launch(arrayOf("application/json", "text/plain")) },
+                        enabled = !state.isBusy,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = chooseFileButtonColors,
+                        border = if (isDark) {
+                            ButtonDefaults.outlinedButtonBorder(enabled = !state.isBusy)
+                        } else {
+                            BorderStroke(1.dp, Color(0xFFD6D6D6))
+                        },
+                    ) {
+                        Text(stringResource(R.string.settings_transfer_choose_file))
+                    }
 
+                }
+            }
+            exportCard()
             Spacer(Modifier.height(16.dp))
-            TransferCard(
-                title = stringResource(R.string.settings_transfer_import_title),
-                description = stringResource(R.string.settings_transfer_import_description),
-                icon = Icons.Filled.FileOpen,
-                accent = SettingsTransferAccent,
-            ) {
-                OutlinedButton(
-                    onClick = { openDocument.launch(arrayOf("application/json", "text/plain")) },
-                    enabled = !state.isBusy,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = chooseFileButtonColors,
-                    border = if (isDark) {
-                        ButtonDefaults.outlinedButtonBorder(enabled = !state.isBusy)
-                    } else {
-                        BorderStroke(1.dp, Color(0xFFD6D6D6))
-                    },
-                ) {
-                    Text(stringResource(R.string.settings_transfer_choose_file))
-                }
-
-            }
+            importCard()
 
             if (state.isBusy) {
                 Spacer(Modifier.height(16.dp))
@@ -365,6 +400,22 @@ fun SettingsTransferScreen(
             }
             Spacer(Modifier.height(20.dp))
         }
+        }
+    }
+    if (largeTablet) {
+        SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 
     if (preview != null) {

@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -144,124 +147,264 @@ fun SettingsScreen(
     val nameDisplay by viewModel.profileNameDisplay.collectAsStateWithLifecycle()
     val avatarLoading by viewModel.avatarLoading.collectAsStateWithLifecycle()
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    val barTitle: @Composable () -> Unit = {
+            SettingsSingleLineText(
+                text = stringResource(R.string.settings),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    val barBack: @Composable () -> Unit = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                )
+            }
+        }
+        // Sign out lives in the top-right corner of the screen, mirroring
+        // the back button — only shown while signed in.
+    val barActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            AnimatedVisibility(
+                visible = authState is AuthState.Authenticated,
+                enter = fadeIn(tween(ACCOUNT_CARD_FADE_IN_MS)),
+                exit = fadeOut(tween(ACCOUNT_CARD_FADE_OUT_MS)),
+            ) {
+                IconButton(onClick = { showLogoutConfirm = true }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                        contentDescription = stringResource(R.string.logout),
+                        tint = if (isSystemInDarkTheme()) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            Color.Black
+                        },
+                    )
+                }
+            }
+        }
     Scaffold(
             topBar = {
-                TopAppBar(
-                    title = {
-                        SettingsSingleLineText(
-                            text = stringResource(R.string.settings),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back),
+                // A large tablet: the title alone, in the middle.
+                if (com.tobevpn.app.presentation.theme.isLargeTabletLayout()) {
+                    // Back and sign out stand beside the blocks, mid-height (below).
+                    androidx.compose.material3.CenterAlignedTopAppBar(
+                        title = {
+                            SettingsSingleLineText(
+                                text = stringResource(R.string.settings),
+                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp),
+                                fontWeight = FontWeight.Bold,
                             )
-                        }
-                    },
-                    // Sign out lives in the top-right corner of the screen, mirroring
-                    // the back button — only shown while signed in.
-                    actions = {
-                        AnimatedVisibility(
-                            visible = authState is AuthState.Authenticated,
-                            enter = fadeIn(tween(ACCOUNT_CARD_FADE_IN_MS)),
-                            exit = fadeOut(tween(ACCOUNT_CARD_FADE_OUT_MS)),
-                        ) {
-                            IconButton(onClick = { showLogoutConfirm = true }) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Logout,
-                                    contentDescription = stringResource(R.string.logout),
-                                    tint = if (isSystemInDarkTheme()) {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    } else {
-                                        Color.Black
-                                    },
-                                )
-                            }
-                        }
-                    },
-                )
+                        },
+                    )
+                } else {
+                    TopAppBar(
+                        title = barTitle,
+                        navigationIcon = barBack,
+                        actions = barActions,
+                    )
+                }
             },
         ) { paddingValues ->
+            // A large tablet: everything fits, so it stands in the middle of the screen.
+            val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
                     .padding(horizontal = 16.dp)
-                    .verticalScrollWithCues(rememberScrollState()),
+                    .then(if (largeTablet) Modifier else Modifier.verticalScrollWithCues(rememberScrollState())),
+                verticalArrangement = if (largeTablet) Arrangement.Center else Arrangement.Top,
             ) {
-                AccountCard(
-                    authState = authState,
-                    nameDisplay = nameDisplay,
-                    avatarLoading = avatarLoading,
-                    onNavigateToAuth = onNavigateToAuth,
-                )
+                // A large tablet: three columns: the account over the first
+                // two beside Personalization, then the sections three to a row
+                // (Export and import a tile among them).
+                if (largeTablet) {
+                    val promoTint = if (isSystemInDarkTheme()) PromocodeAccent else PromocodeAccentOnLight
+                    // Narrower than the screen, in its middle: the sections' tiles
+                    // not stretched across the whole width.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                    // Back and sign out: tabs bulging from the screen's sides, mid-height.
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        SideEdgeTab(
+                            fromLeft = true,
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                            onClick = onBack,
+                            modifier = Modifier.offset(x = (-16).dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = 960.dp)
+                            .height(IntrinsicSize.Min),
+                        // The account apart from the sections: a wider gap than between the tiles.
+                        horizontalArrangement = Arrangement.spacedBy(96.dp),
+                    ) {
+                        // The account: a tall card on the left, the whole height.
+                        AccountCard(
+                            authState = authState,
+                            nameDisplay = nameDisplay,
+                            avatarLoading = avatarLoading,
+                            onNavigateToAuth = onNavigateToAuth,
+                            vertical = true,
+                            modifier = Modifier.weight(1.22f).fillMaxHeight(),
+                        )
+                        // The sections two to a row, Export and import across the bottom.
+                        Column(
+                            modifier = Modifier.weight(1.2f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                SettingsCategoryTile(
+                                    icon = Icons.Filled.Palette,
+                                    accent = AccentViolet,
+                                    label = stringResource(R.string.settings_personalization),
+                                    description = stringResource(R.string.settings_personalization_desc),
+                                    onClick = onNavigateToPersonalization,
+                                    tileHeight = TABLET_TILE_HEIGHT,
+                                )
+                                SettingsCategoryTile(
+                                    icon = Icons.Filled.Tune,
+                                    accent = VpnBlue,
+                                    label = stringResource(R.string.settings_advanced),
+                                    description = stringResource(R.string.settings_advanced_desc),
+                                    onClick = onNavigateToAdvanced,
+                                    tileHeight = TABLET_TILE_HEIGHT,
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                SettingsCategoryTile(
+                                    icon = Icons.Filled.SupportAgent,
+                                    accent = VpnGreen,
+                                    label = stringResource(R.string.settings_support),
+                                    description = stringResource(R.string.settings_support_desc),
+                                    onClick = onNavigateToSupport,
+                                    tileHeight = TABLET_TILE_HEIGHT,
+                                )
+                                SettingsCategoryTile(
+                                    icon = Icons.Filled.GroupAdd,
+                                    accent = ReferralAccent,
+                                    label = stringResource(R.string.settings_referrals),
+                                    description = stringResource(R.string.settings_referrals_desc),
+                                    onClick = onNavigateToReferrals,
+                                    tileHeight = TABLET_TILE_HEIGHT,
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                SettingsCategoryTile(
+                                    icon = Icons.Filled.LocalOffer,
+                                    accent = PromocodeAccent,
+                                    iconTint = promoTint,
+                                    label = stringResource(R.string.settings_promocodes),
+                                    description = stringResource(R.string.settings_promocodes_desc),
+                                    onClick = onNavigateToPromocodes,
+                                    tileHeight = TABLET_TILE_HEIGHT,
+                                )
+                                SettingsCategoryTile(
+                                    icon = Icons.Filled.Info,
+                                    accent = VpnOrange,
+                                    label = stringResource(R.string.about),
+                                    description = stringResource(R.string.settings_about_desc),
+                                    onClick = onNavigateToAbout,
+                                    tileHeight = TABLET_TILE_HEIGHT,
+                                )
+                            }
+                            SettingsTransferNavigationCard(onClick = onNavigateToSettingsTransfer)
+                        }
+                    }
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = authState is AuthState.Authenticated,
+                            enter = fadeIn(tween(ACCOUNT_CARD_FADE_IN_MS)),
+                            exit = fadeOut(tween(ACCOUNT_CARD_FADE_OUT_MS)),
+                            modifier = Modifier.offset(x = 16.dp),
+                        ) {
+                            SideEdgeTab(
+                                fromLeft = false,
+                                icon = Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = stringResource(R.string.logout),
+                                onClick = { showLogoutConfirm = true },
+                            )
+                        }
+                    }
+                    }
+                } else {
+                    AccountCard(
+                        authState = authState,
+                        nameDisplay = nameDisplay,
+                        avatarLoading = avatarLoading,
+                        onNavigateToAuth = onNavigateToAuth,
+                    )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                // Two-column category grid. Keep About in the bottom-right tile;
-                // Promocodes occupies the matching bottom-left position.
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SettingsCategoryTile(
-                            icon = Icons.Filled.Palette,
-                            accent = AccentViolet,
-                            label = stringResource(R.string.settings_personalization),
-                            description = stringResource(R.string.settings_personalization_desc),
-                            onClick = onNavigateToPersonalization,
-                        )
-                        SettingsCategoryTile(
-                            icon = Icons.Filled.Tune,
-                            accent = VpnBlue,
-                            label = stringResource(R.string.settings_advanced),
-                            description = stringResource(R.string.settings_advanced_desc),
-                            onClick = onNavigateToAdvanced,
-                        )
+                    // Two-column category grid. Keep About in the bottom-right tile;
+                    // Promocodes occupies the matching bottom-left position.
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SettingsCategoryTile(
+                                icon = Icons.Filled.Palette,
+                                accent = AccentViolet,
+                                label = stringResource(R.string.settings_personalization),
+                                description = stringResource(R.string.settings_personalization_desc),
+                                onClick = onNavigateToPersonalization,
+                            )
+                            SettingsCategoryTile(
+                                icon = Icons.Filled.Tune,
+                                accent = VpnBlue,
+                                label = stringResource(R.string.settings_advanced),
+                                description = stringResource(R.string.settings_advanced_desc),
+                                onClick = onNavigateToAdvanced,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SettingsCategoryTile(
+                                icon = Icons.Filled.SupportAgent,
+                                accent = VpnGreen,
+                                label = stringResource(R.string.settings_support),
+                                description = stringResource(R.string.settings_support_desc),
+                                onClick = onNavigateToSupport,
+                            )
+                            SettingsCategoryTile(
+                                icon = Icons.Filled.GroupAdd,
+                                accent = ReferralAccent,
+                                label = stringResource(R.string.settings_referrals),
+                                description = stringResource(R.string.settings_referrals_desc),
+                                onClick = onNavigateToReferrals,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SettingsCategoryTile(
+                                icon = Icons.Filled.LocalOffer,
+                                accent = PromocodeAccent,
+                                iconTint = if (isSystemInDarkTheme()) {
+                                    PromocodeAccent
+                                } else {
+                                    PromocodeAccentOnLight
+                                },
+                                label = stringResource(R.string.settings_promocodes),
+                                description = stringResource(R.string.settings_promocodes_desc),
+                                onClick = onNavigateToPromocodes,
+                            )
+                            SettingsCategoryTile(
+                                icon = Icons.Filled.Info,
+                                accent = VpnOrange,
+                                label = stringResource(R.string.about),
+                                description = stringResource(R.string.settings_about_desc),
+                                onClick = onNavigateToAbout,
+                            )
+                        }
+                        SettingsTransferNavigationCard(onClick = onNavigateToSettingsTransfer)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SettingsCategoryTile(
-                            icon = Icons.Filled.SupportAgent,
-                            accent = VpnGreen,
-                            label = stringResource(R.string.settings_support),
-                            description = stringResource(R.string.settings_support_desc),
-                            onClick = onNavigateToSupport,
-                        )
-                        SettingsCategoryTile(
-                            icon = Icons.Filled.GroupAdd,
-                            accent = ReferralAccent,
-                            label = stringResource(R.string.settings_referrals),
-                            description = stringResource(R.string.settings_referrals_desc),
-                            onClick = onNavigateToReferrals,
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SettingsCategoryTile(
-                            icon = Icons.Filled.LocalOffer,
-                            accent = PromocodeAccent,
-                            iconTint = if (isSystemInDarkTheme()) {
-                                PromocodeAccent
-                            } else {
-                                PromocodeAccentOnLight
-                            },
-                            label = stringResource(R.string.settings_promocodes),
-                            description = stringResource(R.string.settings_promocodes_desc),
-                            onClick = onNavigateToPromocodes,
-                        )
-                        SettingsCategoryTile(
-                            icon = Icons.Filled.Info,
-                            accent = VpnOrange,
-                            label = stringResource(R.string.about),
-                            description = stringResource(R.string.settings_about_desc),
-                            onClick = onNavigateToAbout,
-                        )
-                    }
-                    SettingsTransferNavigationCard(onClick = onNavigateToSettingsTransfer)
+
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                // A large tablet: none, so back stands where it does on About (mid-screen).
+                if (!largeTablet) Spacer(modifier = Modifier.height(16.dp))
             }
     }
 
@@ -551,6 +694,9 @@ internal fun AccountCard(
     nameDisplay: ProfileNameDisplay,
     avatarLoading: Boolean,
     onNavigateToAuth: () -> Unit,
+    /** A large tablet: a tall card on the left, everything stacked and centred. */
+    vertical: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val now = System.currentTimeMillis()
@@ -579,14 +725,16 @@ internal fun AccountCard(
     )
     val titleColor = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurface else Color.Black
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(if (vertical) 20.dp else 16.dp),
     ) {
         Box(
+            contentAlignment = if (vertical) Alignment.Center else Alignment.TopStart,
             // Soft accent glow at the top, tinted by the plan tier — gives the
             // card a premium "membership" feel behind the horizontal layout.
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (vertical) Modifier.fillMaxHeight() else Modifier)
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
@@ -604,6 +752,7 @@ internal fun AccountCard(
             // the card resize smoothly instead of jumping to the new layout.
             AnimatedContent(
                 targetState = authState,
+                modifier = if (vertical) Modifier.fillMaxSize() else Modifier,
                 contentKey = { it is AuthState.Authenticated },
                 transitionSpec = {
                     fadeIn(tween(ACCOUNT_CARD_FADE_IN_MS, delayMillis = ACCOUNT_CARD_FADE_OUT_MS)) togetherWith
@@ -692,21 +841,16 @@ internal fun AccountCard(
                         // while the plan/ID/date are a separate layer centred in the
                         // space to the RIGHT of the avatar. Two side-by-side columns
                         // can't do this because the label area starts mid-left-half.
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.5f)
-                                    .align(Alignment.CenterStart),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                        val identity: @Composable () -> Unit = {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     ProfileAvatar(
                                         photoUrl = authState.photoUrl.takeUnless { personalDataHidden },
-                                        size = SETTINGS_AVATAR_SIZE,
+                                        // The tall card (a large tablet): bigger still.
+                                        size = if (vertical) SETTINGS_AVATAR_SIZE * 1.4f else SETTINGS_AVATAR_SIZE,
                                         loading = avatarLoading && !personalDataHidden,
                                     )
                                     if (!personalDataHidden) {
-                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Spacer(modifier = Modifier.height(if (vertical) 14.dp else 8.dp))
                                         ProfileNameBlock(
                                             mode = nameDisplay,
                                             fullName = fullName,
@@ -716,16 +860,24 @@ internal fun AccountCard(
                                         )
                                     }
                                 }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.6f)
-                                    .align(Alignment.CenterEnd),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                        }
+                        /** part: 0 all, 1 the pill and ID, 2 the expiry (the tall card shows them apart). */
+                        val plan: @Composable (part: Int) -> Unit = { part ->
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    PlanPill(text = planLabel, color = planPillColor)
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    if (part != 2) {
+                                    if (vertical) {
+                                        // The tall card enlarges all a third: the plan's pill only a little.
+                                        val d = androidx.compose.ui.platform.LocalDensity.current
+                                        androidx.compose.runtime.CompositionLocalProvider(
+                                            androidx.compose.ui.platform.LocalDensity provides
+                                                androidx.compose.ui.unit.Density(d.density / 1.35f * 1.157f, d.fontScale),
+                                        ) {
+                                            PlanPill(text = planLabel, color = planPillColor)
+                                        }
+                                    } else {
+                                        PlanPill(text = planLabel, color = planPillColor)
+                                    }
+                                    Spacer(modifier = Modifier.height(if (vertical) 10.dp else 6.dp))
                                     Text(
                                         text = if (personalDataHidden) {
                                             "ID $PERSONAL_DATA_MASK"
@@ -747,7 +899,11 @@ internal fun AccountCard(
                                             }
                                             .padding(horizontal = 8.dp, vertical = 4.dp),
                                         style = fixedLayoutTextStyle(
-                                            MaterialTheme.typography.bodySmall,
+                                            if (vertical) {
+                                                MaterialTheme.typography.bodySmall.copy(fontSize = 11.4.sp)
+                                            } else {
+                                                MaterialTheme.typography.bodySmall
+                                            },
                                         ),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center,
@@ -755,6 +911,8 @@ internal fun AccountCard(
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    }
+                                    if (part != 1) {
                                     if (authState.plan == UserPlan.EXPIRED) {
                                         Spacer(modifier = Modifier.height(6.dp))
                                         val externalPurchasesAllowed = LocalExternalPurchasesAllowed.current
@@ -807,8 +965,58 @@ internal fun AccountCard(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
+                                    }
+                                }
+                        }
+                        if (vertical) {
+                            // The tall card has room: the avatar and all under it a
+                            // third bigger (laid out bigger, not just drawn so).
+                            val base = androidx.compose.ui.platform.LocalDensity.current
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                                    density = base.density * 1.35f,
+                                    fontScale = base.fontScale,
+                                ),
+                            ) {
+                                // The photo and name up top, the plan down below.
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Spacer(modifier = Modifier.weight(0.2f))
+                                    identity()
+                                    Spacer(modifier = Modifier.weight(1f).heightIn(min = 16.dp))
+                                    plan(1)
+                                    // The expiry apart, at the very bottom.
+                                    Spacer(modifier = Modifier.weight(0.6f).heightIn(min = 12.dp))
+                                    // Smaller than the rest of the tall card.
+                                    val dExp = androidx.compose.ui.platform.LocalDensity.current
+                                    androidx.compose.runtime.CompositionLocalProvider(
+                                        androidx.compose.ui.platform.LocalDensity provides
+                                            androidx.compose.ui.unit.Density(dExp.density / 1.35f * 1.1f, dExp.fontScale),
+                                    ) { plan(2) }
+                                    Spacer(modifier = Modifier.height(6.dp))
                                 }
                             }
+                        } else {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.5f)
+                                    .align(Alignment.CenterStart),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                identity()
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.6f)
+                                    .align(Alignment.CenterEnd),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                plan(0)
+                            }
+                        }
                         }
                     }
                 }
@@ -928,6 +1136,42 @@ private fun CyclingProfileName(labels: List<String>, color: Color) {
 
 // Plan shown as a rounded neutral pill. Only the text carries the plan-state
 // accent, so the pill is not confused with the remaining-time indication.
+/**
+ * A large tablet: back or sign out as a tab bulging from the screen's side,
+ * a half-round edge towards the middle; the whole tab is pressed.
+ */
+@Composable
+internal fun SideEdgeTab(
+    fromLeft: Boolean,
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = if (fromLeft) {
+        RoundedCornerShape(topEnd = 60.dp, bottomEnd = 60.dp)
+    } else {
+        RoundedCornerShape(topStart = 60.dp, bottomStart = 60.dp)
+    }
+    Box(
+        modifier = modifier
+            .size(width = 60.dp, height = 200.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier
+                .size(30.dp)
+                .offset(x = if (fromLeft) (-3).dp else 3.dp),
+            tint = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurfaceVariant else Color.Black,
+        )
+    }
+}
+
 @Composable
 private fun PlanPill(text: String, color: Color) {
     Box(
@@ -1102,6 +1346,9 @@ private fun SettingsWideCategoryCard(
     }
 }
 
+/** A large tablet: the sections' tiles (as tall as on a phone). */
+private val TABLET_TILE_HEIGHT = 150.dp
+
 @Composable
 private fun RowScope.SettingsCategoryTile(
     icon: ImageVector,
@@ -1110,6 +1357,7 @@ private fun RowScope.SettingsCategoryTile(
     label: String,
     description: String,
     onClick: () -> Unit,
+    tileHeight: Dp = 150.dp,
 ) {
     val titleColor = if (isSystemInDarkTheme()) {
         MaterialTheme.colorScheme.onSurface
@@ -1119,7 +1367,7 @@ private fun RowScope.SettingsCategoryTile(
     Card(
         modifier = Modifier
             .weight(1f)
-            .height(150.dp)
+            .height(tileHeight)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
     ) {

@@ -139,7 +139,8 @@ class AuthRepository @Inject constructor(
         if (avatarFetchedThisSession) return
         avatarFetchedThisSession = true
         val cached = sessionDao.getSession()?.photoUrl
-        if (cached != null && File(cached).exists()) return
+        // An empty file (the app closed mid-write) is no photo: fetch it again.
+        if (cached != null && File(cached).let { it.exists() && it.length() > 0L }) return
         refreshAvatar()
     }
 
@@ -164,7 +165,13 @@ class AuthRepository @Inject constructor(
                         val dir = avatarDir()
                         // A fresh filename each time avoids a stale Coil cache.
                         val file = File(dir, "tg_avatar_${System.currentTimeMillis()}.jpg")
-                        file.writeBytes(bytes)
+                        // Written aside, then renamed: never a half-written photo.
+                        val part = File(dir, file.name + ".part")
+                        part.writeBytes(bytes)
+                        if (!part.renameTo(file)) {
+                            part.delete()
+                            return@withContext
+                        }
                         dir.listFiles()?.forEach { if (it != file) it.delete() }
                         sessionStore.update { it.copy(photoUrl = file.absolutePath) }
                     }

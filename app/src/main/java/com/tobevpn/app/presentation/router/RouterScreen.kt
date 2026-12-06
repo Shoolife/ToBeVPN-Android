@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -197,8 +198,32 @@ fun RouterScreen(
     var pickingInstallServer by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    val refreshButton: @Composable () -> Unit = {
+        IconButton(onClick = viewModel::refresh, enabled = !state.busy && !state.loading && !state.refreshing) {
+            SpinningRefreshIcon(
+                spinning = state.refreshing,
+                contentDescription = stringResource(R.string.refresh),
+            )
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title alone in the middle (back is a tab at
+            // the side, Refresh in the router's card).
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.router_title),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                        )
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -246,7 +271,14 @@ fun RouterScreen(
             animationSpec = tween(420, easing = FastOutSlowInEasing),
             label = "router-header",
         )
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        // A large tablet: a narrower column in the middle, as the other screens.
+        Box(
+            Modifier
+                .then(if (largeTablet) Modifier.widthIn(max = 880.dp) else Modifier)
+                .fillMaxSize()
+                .padding(horizontal = if (largeTablet) 56.dp else 0.dp),
+        ) {
         if (loaderAlpha > 0f) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -261,11 +293,16 @@ fun RouterScreen(
                 )
             }
         }
-        if (!state.loading) Column(Modifier.fillMaxSize().graphicsLayer { alpha = headerAlpha }) {
+        // A large tablet: the card and what follows it in the middle of the
+        // screen (a longer page still scrolls).
+        if (!state.loading) Column(
+            Modifier.fillMaxSize().graphicsLayer { alpha = headerAlpha },
+            verticalArrangement = if (largeTablet) Arrangement.Center else Arrangement.Top,
+        ) {
         // A gap under the router card: the list's upper edge (its fade and
         // arrow) starts below it rather than against it.
         Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
-            RouterHeader(state, onRename = { renaming = true })
+            RouterHeader(state, onRename = { renaming = true }, topEnd = if (largeTablet) refreshButton else null)
         }
         // Fades and arrows at the edges with more content, as on the other
         // screens; they follow the scroll over the fade's height.
@@ -275,6 +312,7 @@ fun RouterScreen(
         // still shows the old view while the new one fades in.
         AnimatedContent(
             targetState = state,
+            modifier = if (largeTablet) Modifier.weight(1f, fill = false) else Modifier,
             contentKey = { routerPhase(it) },
             // The old view leaves quickly, the new one comes in slowly and
             // evenly after it: never two half-visible screens over each other.
@@ -288,11 +326,11 @@ fun RouterScreen(
         val listState = rememberLazyListState()
         // While waiting, the loader above stands alone.
         if (routerPhase(state) == "loading") return@AnimatedContent
-        Box(Modifier.fillMaxSize()) {
+        Box(if (largeTablet) Modifier.fillMaxWidth() else Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
             modifier = Modifier
-                .fillMaxSize()
+                .then(if (largeTablet) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                 .graphicsLayer { alpha = contentAlpha }
                 .lazyScrollCues(listState),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
@@ -403,6 +441,22 @@ fun RouterScreen(
         }
         }
         }
+        }
+    }
+    if (largeTablet) {
+        com.tobevpn.app.presentation.settings.SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 
     if (renaming) {
@@ -463,7 +517,12 @@ fun RouterScreen(
 // --------------------------------------------------------------- header ---
 
 @Composable
-private fun RouterHeader(state: RouterUiState, onRename: () -> Unit) {
+private fun RouterHeader(
+    state: RouterUiState,
+    onRename: () -> Unit,
+    /** A large tablet: Refresh, at the card's end. */
+    topEnd: (@Composable () -> Unit)? = null,
+) {
     val info = state.info
     val status = state.status
     val title = status?.name ?: state.link?.name?.takeIf { state.paired }
@@ -545,6 +604,10 @@ private fun RouterHeader(state: RouterUiState, onRename: () -> Unit) {
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
+            }
+            if (topEnd != null) {
+                Spacer(Modifier.width(4.dp))
+                topEnd()
             }
         }
     }

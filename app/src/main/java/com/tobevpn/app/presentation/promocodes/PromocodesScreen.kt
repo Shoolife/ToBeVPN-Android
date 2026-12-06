@@ -26,6 +26,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -125,8 +130,30 @@ fun PromocodesScreen(
         Color.Black
     }
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title in the middle; back is a tab at the side.
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.promocodes_title),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = topBarContentColor,
+                        actionIconContentColor = topBarContentColor,
+                    ),
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -217,8 +244,36 @@ fun PromocodesScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
+                refreshButton = if (largeTablet) {
+                    {
+                        IconButton(
+                            onClick = viewModel::refresh,
+                            enabled = !uiState.isActivating,
+                        ) {
+                            SpinningRefreshIcon(
+                                spinning = uiState.isInitialLoading || uiState.isRefreshing,
+                                contentDescription = stringResource(R.string.refresh),
+                            )
+                        }
+                    }
+                } else null,
             )
         }
+    }
+    if (largeTablet) {
+        com.tobevpn.app.presentation.settings.SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 }
 
@@ -239,6 +294,8 @@ private fun PromocodeContent(
     onClearActivationError: () -> Unit,
     onDismissActivationResult: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A large tablet: Refresh, in the activation card's corner. */
+    refreshButton: (@Composable () -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     var codeInput by rememberSaveable { mutableStateOf("") }
@@ -282,18 +339,28 @@ private fun PromocodeContent(
                         onActivate(trimmedCode)
                     }
                 },
+                topEnd = refreshButton,
+                inlineButton = com.tobevpn.app.presentation.theme.isLargeTabletLayout(),
             )
         }
         if (isRefreshing) {
             if (effectiveDiscountPercent > 0) {
                 add { Box(swapFade) { PromocodeDiscountLoadingCard(alpha = refreshPlaceholderAlpha) } }
             }
-            add { Box(swapFade) { PromocodeHistoryHeaderLoading(alpha = refreshPlaceholderAlpha) } }
+            // The heading and its note stay put while refreshing: only the count and the codes swap.
+            add {
+                PromocodeHistoryHeader(
+                    total = total,
+                    refreshing = true,
+                    placeholderAlpha = refreshPlaceholderAlpha,
+                    countFade = swapFade,
+                )
+            }
         } else {
             if (effectiveDiscountPercent > 0) {
                 add { Box(swapFade) { CurrentDiscountCard(discountPercent = effectiveDiscountPercent) } }
             }
-            add { Box(swapFade) { PromocodeHistoryHeader(total = total) } }
+            add { PromocodeHistoryHeader(total = total, countFade = swapFade) }
         }
     }
     val historyItems: LazyListScope.() -> Unit = {
@@ -341,10 +408,99 @@ private fun PromocodeContent(
         }
     }
 
+    // A large tablet: the applied codes two to a row, a row's two as tall as each other.
+    val historyRows: LazyListScope.() -> Unit = {
+        val pairRow: @Composable (List<@Composable () -> Unit>) -> Unit = { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                pair.forEach { cell -> Box(modifier = Modifier.weight(1f).fillMaxHeight()) { cell() } }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+        if (isRefreshing) {
+            List(items.size.coerceIn(2, 4)) { it }.chunked(2).forEachIndexed { index, pair ->
+                item(key = "promocode-refresh-placeholder-row-$index") {
+                    Box(swapFade) {
+                        pairRow(pair.map { { PromocodeHistoryLoadingCard(alpha = refreshPlaceholderAlpha) } })
+                    }
+                }
+            }
+        } else {
+            if (items.isEmpty()) {
+                item { Box(swapFade) { PromocodeEmptyHistoryCard() } }
+            } else {
+                items.chunked(2).forEach { pair ->
+                    val first = pair.first()
+                    item(key = "row:" + (first.activationId ?: "${first.promocodeId}:${first.code}:${first.activatedAt}")) {
+                        Box(swapFade) {
+                            pairRow(pair.map { code -> { PromocodeHistoryCard(item = code, fillHeight = true) } })
+                        }
+                    }
+                }
+            }
+            if (loadError != null) {
+                item { PromocodeInlineError(error = loadError, onRetry = onRetry) }
+            }
+            if (items.size < total) {
+                item {
+                    Box(swapFade) {
+                        PromocodeLoadMoreButton(loading = isLoadingMore, onClick = onLoadMore)
+                    }
+                }
+            }
+        }
+    }
+
     BoxWithConstraints(
         modifier = modifier,
         contentAlignment = Alignment.TopCenter,
     ) {
+        // A large tablet: the code field (and the discount) across the top,
+        // the applied codes below it two to a row, their list scrolling.
+        if (com.tobevpn.app.presentation.theme.isLargeTabletLayout()) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 1040.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = 72.dp)
+                    .padding(top = 8.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    headerItems.forEach { header -> header() }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                val historyListState = rememberLazyListState()
+                val topFadeAlpha = historyListState.startEdgeFade()
+                val bottomFadeAlpha = historyListState.endEdgeFade()
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(
+                        state = historyListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalFadingEdges(
+                                topAlpha = topFadeAlpha,
+                                bottomAlpha = bottomFadeAlpha,
+                                fadeHeight = EDGE_FADE_LENGTH,
+                            ),
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = historyRows,
+                    )
+                    VerticalScrollEdgeArrow(
+                        alpha = topFadeAlpha,
+                        isTop = true,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp),
+                    )
+                    VerticalScrollEdgeArrow(
+                        alpha = bottomFadeAlpha,
+                        isTop = false,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
+                    )
+                }
+            }
+        } else
         // On a short screen (landscape, large interface scale) a fixed header
         // would leave the list no room: the whole page scrolls there.
         if (maxHeight >= PINNED_HEADER_MIN_HEIGHT) {
@@ -442,6 +598,10 @@ private fun PromocodeActivationCard(
     error: PromocodeActivationError?,
     onValueChange: (String) -> Unit,
     onActivate: () -> Unit,
+    /** In the card's top right corner (a large tablet: Refresh). */
+    topEnd: (@Composable () -> Unit)? = null,
+    /** A large tablet: Apply beside the field, not under it. */
+    inlineButton: Boolean = false,
 ) {
     val darkTheme = isSystemInDarkTheme()
     Card(
@@ -491,103 +651,138 @@ private fun PromocodeActivationCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (topEnd != null) {
+                    Box(modifier = Modifier.align(Alignment.Top)) { topEnd() }
+                }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isActivating,
-                singleLine = true,
-                isError = error != null,
-                label = {
-                    Text(
-                        text = stringResource(R.string.promocodes_code_label),
-                        style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
-                    )
-                },
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.promocodes_code_placeholder),
-                        style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Filled.LocalOffer,
-                        contentDescription = null,
-                    )
-                },
-                trailingIcon = if (value.isNotEmpty() && !isActivating) {
-                    {
-                        IconButton(onClick = { onValueChange("") }) {
-                            Icon(
-                                Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.promocodes_clear_code),
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
-                supportingText = error?.let {
-                    {
+            val codeField: @Composable (Modifier) -> Unit = { fieldModifier ->
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = fieldModifier,
+                    enabled = !isActivating,
+                    singleLine = true,
+                    isError = error != null,
+                    label = {
                         Text(
-                            text = promocodeActivationErrorText(it),
-                            style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
+                            text = stringResource(R.string.promocodes_code_label),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
                         )
-                    }
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        if (value.isNotBlank() && !isActivating) onActivate()
                     },
-                ),
-                shape = RoundedCornerShape(14.dp),
-                colors = promocodeTextFieldColors(),
-            )
-
-            Spacer(modifier = Modifier.height(if (error == null) 14.dp else 8.dp))
-
-            Button(
-                onClick = onActivate,
-                enabled = value.isNotBlank() && !isActivating,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = promocodePrimaryButtonColors(),
-            ) {
-                if (isActivating) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = if (darkTheme) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            Color.White
-                        },
-                    )
-                    Spacer(modifier = Modifier.width(9.dp))
-                }
-                Text(
-                    text = if (isActivating) {
-                        stringResource(R.string.promocodes_activating)
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.promocodes_code_placeholder),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Filled.LocalOffer,
+                            contentDescription = null,
+                        )
+                    },
+                    trailingIcon = if (value.isNotEmpty() && !isActivating) {
+                        {
+                            IconButton(onClick = { onValueChange("") }) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.promocodes_clear_code),
+                                )
+                            }
+                        }
                     } else {
-                        stringResource(R.string.promocodes_activate_button)
+                        null
                     },
-                    style = fixedLayoutTextStyle(MaterialTheme.typography.labelLarge),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
+                    // The error is shown under the field (below), fading in.
+                    supportingText = null,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (value.isNotBlank() && !isActivating) onActivate()
+                        },
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = promocodeTextFieldColors(),
                 )
+            }
+            val applyButton: @Composable (Modifier) -> Unit = { buttonModifier ->
+                Button(
+                    onClick = onActivate,
+                    enabled = value.isNotBlank() && !isActivating,
+                    modifier = buttonModifier,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = promocodePrimaryButtonColors(),
+                ) {
+                    if (isActivating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = if (darkTheme) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                Color.White
+                            },
+                        )
+                        Spacer(modifier = Modifier.width(9.dp))
+                    }
+                    Text(
+                        text = if (isActivating) {
+                            stringResource(R.string.promocodes_activating)
+                        } else {
+                            stringResource(R.string.promocodes_activate_button)
+                        },
+                        style = fixedLayoutTextStyle(MaterialTheme.typography.labelLarge),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            // The last error, kept while it fades out.
+            var shownError by remember { mutableStateOf(error) }
+            if (error != null) shownError = error
+            val errorLine: @Composable () -> Unit = {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = error != null,
+                    enter = androidx.compose.animation.expandVertically(tween(220)) +
+                        androidx.compose.animation.fadeIn(tween(220, delayMillis = 60)),
+                    exit = androidx.compose.animation.fadeOut(tween(160)) +
+                        androidx.compose.animation.shrinkVertically(tween(220)),
+                ) {
+                    Text(
+                        text = shownError?.let { promocodeActivationErrorText(it) }.orEmpty(),
+                        style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp),
+                    )
+                }
+            }
+            if (inlineButton) {
+                // A large tablet: the field and Apply on one line, Apply its own width.
+                Row(verticalAlignment = Alignment.Top) {
+                    codeField(Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(12.dp))
+                    // Level with the field's outline (it starts under the label's half).
+                    applyButton(
+                        Modifier
+                            .padding(top = 9.dp)
+                            .widthIn(min = 180.dp)
+                            .height(60.dp),
+                    )
+                }
+                errorLine()
+            } else {
+                codeField(Modifier.fillMaxWidth())
+                errorLine()
+                Spacer(modifier = Modifier.height(14.dp))
+                applyButton(Modifier.fillMaxWidth().height(52.dp))
             }
         }
     }
@@ -649,41 +844,6 @@ private fun PromocodeDiscountLoadingCard(alpha: Float) {
 }
 
 @Composable
-private fun PromocodeHistoryHeaderLoading(alpha: Float) {
-    val placeholderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
-    Column(
-        modifier = Modifier
-            .padding(top = 4.dp)
-            .alpha(alpha),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(21.dp)
-                    .clip(CircleShape)
-                    .background(placeholderColor),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .width(150.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(placeholderColor),
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.72f)
-                .height(14.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(placeholderColor),
-        )
-    }
-}
-
-@Composable
 private fun PromocodeHistoryLoadingCard(alpha: Float) {
     val darkTheme = isSystemInDarkTheme()
     val placeholderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
@@ -710,31 +870,24 @@ private fun PromocodeHistoryLoadingCard(alpha: Float) {
                     .background(placeholderColor),
             )
             Spacer(modifier = Modifier.width(13.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
+            // Bars as tall as the real card's lines (code, reward, date), so
+            // the placeholder is as tall as the card it stands for.
+            val bar: @Composable (Float, androidx.compose.ui.text.TextStyle) -> Unit = { width, style ->
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.55f)
-                        .height(18.dp)
+                        .fillMaxWidth(width)
                         .clip(RoundedCornerShape(6.dp))
                         .background(placeholderColor),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.78f)
-                        .height(15.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(placeholderColor),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.42f)
-                        .height(13.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(placeholderColor),
-                )
+                ) {
+                    Text(" ", style = fixedLayoutTextStyle(style), color = Color.Transparent)
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                bar(0.55f, MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(2.dp))
+                bar(0.78f, MaterialTheme.typography.bodyMedium)
+                Spacer(modifier = Modifier.height(3.dp))
+                bar(0.42f, MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -804,7 +957,13 @@ private fun CurrentDiscountCard(discountPercent: Int) {
 }
 
 @Composable
-private fun PromocodeHistoryHeader(total: Int) {
+private fun PromocodeHistoryHeader(
+    total: Int,
+    /** While refreshing the count gives way to a placeholder, fading as the codes do. */
+    refreshing: Boolean = false,
+    placeholderAlpha: Float = 1f,
+    countFade: Modifier = Modifier,
+) {
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -820,12 +979,22 @@ private fun PromocodeHistoryHeader(total: Int) {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
-            if (total > 0) {
-                Text(
-                    text = total.toString(),
-                    style = fixedLayoutTextStyle(MaterialTheme.typography.labelLarge),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Box(modifier = countFade, contentAlignment = Alignment.CenterEnd) {
+                if (refreshing) {
+                    Box(
+                        modifier = Modifier
+                            .alpha(placeholderAlpha)
+                            .size(width = 22.dp, height = 16.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+                    )
+                } else if (total > 0) {
+                    Text(
+                        text = total.toString(),
+                        style = fixedLayoutTextStyle(MaterialTheme.typography.labelLarge),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.height(5.dp))
@@ -838,7 +1007,7 @@ private fun PromocodeHistoryHeader(total: Int) {
 }
 
 @Composable
-private fun PromocodeHistoryCard(item: PromocodeHistoryItemDto) {
+private fun PromocodeHistoryCard(item: PromocodeHistoryItemDto, fillHeight: Boolean = false) {
     val darkTheme = isSystemInDarkTheme()
     val type = item.rewardType.orEmpty().uppercase(Locale.ROOT)
     val accent = promocodeRewardAccent(type)
@@ -846,7 +1015,7 @@ private fun PromocodeHistoryCard(item: PromocodeHistoryItemDto) {
         formatPromocodeDate(item.activatedAt)
     }
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(if (fillHeight) Modifier.fillMaxHeight() else Modifier),
         shape = RoundedCornerShape(18.dp),
         colors = if (darkTheme) {
             CardDefaults.cardColors()
@@ -862,6 +1031,7 @@ private fun PromocodeHistoryCard(item: PromocodeHistoryItemDto) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

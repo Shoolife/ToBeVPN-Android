@@ -546,6 +546,16 @@
     <string name="faq_a_privacy">The VPN encrypts the connection between your device and the VPN server. We do not store a list of visited sites or traffic contents. Technical diagnostics are off by default: logs started manually stay locally for up to 7 days and are never sent without your action.</string>
     <string name="faq_q_support_details">What should I include when contacting support?</string>
     <string name="faq_a_support_details">Describe the issue and the steps before it, and include your device model, Android version, ToBeVPN version, selected server, and approximate failure time. If a technical log is needed, support will explain how to enable diagnostics and export the required day.</string>
+    <string name="faq_q_background">VPN turns off by itself in the background — what can I do?</string>
+    <string name="faq_a_background">Most often battery saving closes the VPN (especially on Xiaomi, Huawei, Honor and Samsung). Open Android settings → Apps → ToBeVPN → Battery and choose Unrestricted. To have Android keep the VPN on, open Network &amp; internet → VPN, tap the gear next to ToBeVPN and turn on Always-on VPN. Menu names depend on the phone\'s maker.</string>
+    <string name="faq_q_traffic">What happens when my traffic runs out?</string>
+    <string name="faq_a_traffic">On plans with limited traffic, the subscription card on Home shows how much is used and the reset date — the counter goes back to zero on that day. When little traffic is left, the app sends a notification. If the traffic runs out, the VPN won\'t work until the reset; to continue sooner, change your plan or apply a promo code with traffic.</string>
+    <string name="faq_q_login">I can\'t sign in with Telegram</string>
+    <string name="faq_a_login">If Telegram is on another phone, tap Show QR code on the sign-in screen and scan it with that phone\'s camera, or send the link with Share QR code, then confirm the sign-in in the bot. If you already have a device with ToBeVPN, you can sign in through it: Advanced → Devices → Scan QR or Enter code. Make sure Telegram is signed in to the account the subscription belongs to.</string>
+    <string name="faq_q_lost_device">How do I disconnect a lost or old device?</string>
+    <string name="faq_a_lost_device">On any device where you are signed in to ToBeVPN, open Advanced → Devices, find it under Other devices and tap Disconnect. The device is signed out and frees a place in your plan\'s device limit.</string>
+    <string name="faq_q_router">How do I put the VPN on my router for the whole home?</string>
+    <string name="faq_a_router">The whole-home VPN installs on routers running OpenWrt. Connect to the router\'s Wi‑Fi, open Advanced → Devices and tap the router\'s card under Routers. Enter the login and password of the router\'s web interface (the password is needed once and isn\'t saved), tap Connect, then Install the VPN on the router, and choose the server and the devices that go through the VPN. Stock firmware (Huawei, TP-Link, ISP routers) doesn\'t allow installing apps; Keenetic/Netcraze support is coming soon.</string>
     <string name="about">About</string>
     <string name="about_slogan">Fast and reliable VPN</string>
     <string name="about_news_title">News</string>
@@ -595,7 +605,6 @@
     <string name="play_diag_result">Google Play response</string>
     <string name="play_diag_installer">Installed by</string>
     <string name="play_diag_value_none">—</string>
-    <string name="play_diag_account_hint">Google Play reports the country of the account the app was installed from. The app cannot see that account. To compare, open Google Play → avatar → Manage apps &amp; device, find ToBeVPN and check which account installed it, then Settings → General → Account and device preferences → Country and profiles.</string>
     <string name="play_diag_refresh">Check again</string>
     <string name="play_diag_checking">Checking…</string>
     <string name="diagnostics_mode_enabled">Diagnostic mode enabled</string>
@@ -1129,4 +1138,6 @@
     <string name="year_summary_gift_received">Received ✓</string>
     <string name="year_summary_gift_invalid">This gift is no longer available</string>
     <string name="year_summary_gift_failed">Could not activate. Check the connection and try again</string>
+    <string name="newyear_countdown_long">%s to the New Year</string>
+    <string name="year_summary_chip_long">Your %d recap</string>
 </resources>

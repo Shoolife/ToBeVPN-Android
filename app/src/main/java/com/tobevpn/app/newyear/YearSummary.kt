@@ -310,6 +310,8 @@ class YearSummaryViewModel @Inject constructor(
 /** In the top bar, 1–14 January: «🎁 Итоги 2026», opens the summary. */
 @Composable
 fun YearSummaryChip(onClick: () -> Unit) {
+    // A large tablet: wider, with words, as the countdown it replaces.
+    val big = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
     // A slow golden shimmer across it, so it is noticed.
     val shimmer by rememberInfiniteTransition(label = "chip").animateFloat(
         initialValue = -1f,
@@ -330,16 +332,16 @@ fun YearSummaryChip(onClick: () -> Unit) {
                 ),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = if (big) 26.dp else 10.dp, vertical = if (big) 2.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("🎁", fontSize = 13.sp)
         Text(
-            text = stringResource(R.string.year_summary_chip, NewYear.summaryYear()),
+            text = stringResource(if (big) R.string.year_summary_chip_long else R.string.year_summary_chip, NewYear.summaryYear()),
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 5.dp),
+            modifier = Modifier.padding(start = if (big) 8.dp else 5.dp),
             maxLines = 1,
         )
     }

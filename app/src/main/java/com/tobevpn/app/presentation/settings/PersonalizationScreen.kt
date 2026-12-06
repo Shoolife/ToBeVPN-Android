@@ -10,6 +10,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -143,8 +148,25 @@ fun PersonalizationScreen(
     val context = LocalContext.current
     var pendingLanguage by remember { mutableStateOf<String?>(null) }
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title alone in the middle (back is a tab at the side).
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.settings_personalization),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -167,13 +189,22 @@ fun PersonalizationScreen(
             )
         },
     ) { paddingValues ->
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+        val viewportHeight = maxHeight
         Column(
             modifier = Modifier
+                // A large tablet: two columns in the middle of the screen.
+                .then(if (largeTablet) Modifier.widthIn(max = 1040.dp) else Modifier)
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
-                .verticalScrollWithCues(rememberScrollState()),
+                .padding(horizontal = if (largeTablet) 72.dp else 16.dp)
+                .verticalScrollWithCues(rememberScrollState())
+                .then(if (largeTablet) Modifier.heightIn(min = viewportHeight) else Modifier),
+            verticalArrangement = if (largeTablet) Arrangement.Center else Arrangement.Top,
         ) {
+            val leftCards: @Composable () -> Unit = {
             SelectionCard(
                 icon = Icons.Filled.Language,
                 accent = VpnBlue,
@@ -217,6 +248,8 @@ fun PersonalizationScreen(
             DisplayScaleNavigationCard(
                 onClick = onNavigateToDisplayScaleText,
             )
+            }
+            val rightCards: @Composable () -> Unit = {
 
             // Admins only: which lines a server card shows, with a preview.
             if ((authState as? AuthState.Authenticated)?.isAdminProfile == true) {
@@ -240,9 +273,38 @@ fun PersonalizationScreen(
                     onHiddenChange = { viewModel.setPersonalDataHidden(it) },
                 )
             }
+            }
+            if (largeTablet) {
+                // A large tablet: language, theme and the look on the left; the
+                // profile's name and privacy on the right.
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(modifier = Modifier.weight(1f)) { leftCards() }
+                    // Its first card's top spacer dropped: level with the left one.
+                    Column(modifier = Modifier.weight(1f).offset(y = (-16).dp)) { rightCards() }
+                }
+            } else {
+                leftCards()
+                rightCards()
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+        }
+    }
+    if (largeTablet) {
+        SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 
     val pending = pendingLanguage
@@ -362,8 +424,25 @@ fun DisplayScaleTextScreen(
         previewFontScale = normalizeFontScale(fontScale)
     }
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title alone in the middle (back is a tab at the side).
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.display_and_text_scale_title),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -386,6 +465,73 @@ fun DisplayScaleTextScreen(
             )
         },
     ) { paddingValues ->
+        val preview: @Composable () -> Unit = {
+                DisplaySettingsPreview(
+                    authState = authState,
+                    currentSubscriptionPlan = currentSubscriptionPlan,
+                    trafficResetAt = trafficResetAt,
+                    profileNameDisplay = profileNameDisplay,
+                    avatarLoading = avatarLoading,
+                    interfaceScale = previewInterfaceScale,
+                    fontScale = previewFontScale,
+                    adminServerListView = adminServerListView,
+                )
+        }
+        val controls: @Composable () -> Unit = {
+                DisplayScaleAndTextControls(
+                    sectionGap = if (largeTablet) 40.dp else 24.dp,
+                    interfaceScale = previewInterfaceScale,
+                    fontScale = previewFontScale,
+                    boldText = boldText,
+                    outlinedText = outlinedText,
+                    onInterfaceScaleChange = { value ->
+                        previewInterfaceScale = normalizeInterfaceScale(value)
+                    },
+                    onInterfaceScaleChangeFinished = viewModel::setInterfaceScale,
+                    onFontScaleChange = { value ->
+                        previewFontScale = normalizeFontScale(value)
+                    },
+                    onFontScaleChangeFinished = viewModel::setFontScale,
+                    onBoldTextChange = viewModel::setBoldText,
+                    onOutlinedTextChange = viewModel::setOutlinedText,
+                )
+        }
+        val reset: @Composable () -> Unit = {
+                ResetDisplaySettingsButton(
+                    enabled = previewInterfaceScale != DEFAULT_INTERFACE_SCALE ||
+                        previewFontScale != DEFAULT_FONT_SCALE ||
+                        boldText ||
+                        outlinedText,
+                    onClick = {
+                        previewInterfaceScale = DEFAULT_INTERFACE_SCALE
+                        previewFontScale = DEFAULT_FONT_SCALE
+                        viewModel.resetDisplayPreferences()
+                    },
+                )
+        }
+        if (largeTablet) {
+            // A large tablet: the preview on the left, the sliders and the
+            // switches with Reset on the right, side by side in the middle.
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 72.dp),
+                horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.width(580.dp)) { preview() }
+                Column(
+                    modifier = Modifier
+                        .width(420.dp)
+                        .verticalScrollWithCues(rememberScrollState()),
+                ) {
+                    controls()
+                    Spacer(modifier = Modifier.height(40.dp))
+                    reset()
+                }
+            }
+        } else
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -393,47 +539,28 @@ fun DisplayScaleTextScreen(
                 .padding(horizontal = 16.dp)
                 .verticalScrollWithCues(rememberScrollState()),
         ) {
-            DisplaySettingsPreview(
-                authState = authState,
-                currentSubscriptionPlan = currentSubscriptionPlan,
-                trafficResetAt = trafficResetAt,
-                profileNameDisplay = profileNameDisplay,
-                avatarLoading = avatarLoading,
-                interfaceScale = previewInterfaceScale,
-                fontScale = previewFontScale,
-                adminServerListView = adminServerListView,
-            )
+            preview()
             Spacer(modifier = Modifier.height(24.dp))
-            DisplayScaleAndTextControls(
-                interfaceScale = previewInterfaceScale,
-                fontScale = previewFontScale,
-                boldText = boldText,
-                outlinedText = outlinedText,
-                onInterfaceScaleChange = { value ->
-                    previewInterfaceScale = normalizeInterfaceScale(value)
-                },
-                onInterfaceScaleChangeFinished = viewModel::setInterfaceScale,
-                onFontScaleChange = { value ->
-                    previewFontScale = normalizeFontScale(value)
-                },
-                onFontScaleChangeFinished = viewModel::setFontScale,
-                onBoldTextChange = viewModel::setBoldText,
-                onOutlinedTextChange = viewModel::setOutlinedText,
-            )
+            controls()
             Spacer(modifier = Modifier.height(24.dp))
-            ResetDisplaySettingsButton(
-                enabled = previewInterfaceScale != DEFAULT_INTERFACE_SCALE ||
-                    previewFontScale != DEFAULT_FONT_SCALE ||
-                    boldText ||
-                    outlinedText,
-                onClick = {
-                    previewInterfaceScale = DEFAULT_INTERFACE_SCALE
-                    previewFontScale = DEFAULT_FONT_SCALE
-                    viewModel.resetDisplayPreferences()
-                },
-            )
+            reset()
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+    if (largeTablet) {
+        SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 }
 
@@ -830,6 +957,8 @@ private fun DisplayScaleAndTextControls(
     onFontScaleChangeFinished: (Float) -> Unit,
     onBoldTextChange: (Boolean) -> Unit,
     onOutlinedTextChange: (Boolean) -> Unit,
+    /** Between the size and the style sections (a large tablet: more). */
+    sectionGap: androidx.compose.ui.unit.Dp = 24.dp,
 ) {
     val isDark = isSystemInDarkTheme()
     val groupColor = if (isDark) {
@@ -879,7 +1008,7 @@ private fun DisplayScaleAndTextControls(
         )
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(sectionGap))
 
     Text(
         text = stringResource(R.string.text_style_section_title),

@@ -8,6 +8,8 @@ import com.tobevpn.app.newyear.NewYearOfferDialog
 import com.tobevpn.app.newyear.NewYearSnowOverlay
 import com.tobevpn.app.newyear.SantaWorkshopDialog
 import com.tobevpn.app.newyear.TitleWithBadge
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import com.tobevpn.app.newyear.YearSummaryChip
 import com.tobevpn.app.newyear.YearSummaryOverlay
 import com.tobevpn.app.newyear.SnowSurfaces
@@ -67,6 +69,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -385,6 +388,9 @@ fun MainScreen(
     var newYearOffer by remember { mutableStateOf(false) }
     var santaWorkshop by remember { mutableStateOf(false) }
     var yearSummary by remember { mutableStateOf(false) }
+    // A large tablet: the middle of the cards' column (window x), the top
+    // bar's New Year chip stands over it.
+    var cardsCenterX by remember { mutableStateOf<Float?>(null) }
     // Whether it is the summary's days, asked again each second: at midnight
     // on 1 January the countdown gives way to it there and then.
     val summaryDays by androidx.compose.runtime.produceState(NewYear.summaryShown()) {
@@ -429,11 +435,15 @@ fun MainScreen(
                     // The New Year's chip (the countdown, or the year's summary)
                     // centred in the room between the name and the bell.
                     TitleWithBadge(
+                    centerInWindow = if (useLargeTabletLayout && useTwoPaneLayout) cardsCenterX else null,
                     title = {
                     Row {
                         Text(
                             "ToBeVPN",
-                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge),
+                            style = fixedLayoutTextStyle(
+                                if (useLargeTabletLayout) MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)
+                                else MaterialTheme.typography.titleLarge,
+                            ),
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .alignByBaseline()
@@ -446,7 +456,10 @@ fun MainScreen(
                         // doesn't read as a phishing/wrong-payment surprise.
                         Text(
                             text = stringResource(R.string.app_partner),
-                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall),
+                            style = fixedLayoutTextStyle(
+                                if (useLargeTabletLayout) MaterialTheme.typography.titleSmall.copy(fontSize = 17.sp)
+                                else MaterialTheme.typography.titleSmall,
+                            ),
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                             modifier = Modifier
@@ -475,6 +488,15 @@ fun MainScreen(
                     )
                 },
                 actions = {
+                    // A large tablet: the bell and the gear a third bigger (laid out so).
+                    val barDensity = androidx.compose.ui.platform.LocalDensity.current
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides if (useLargeTabletLayout) {
+                            androidx.compose.ui.unit.Density(barDensity.density * 1.3f, barDensity.fontScale)
+                        } else {
+                            barDensity
+                        },
+                    ) {
                     NotificationsBell(
                         hasUnread = hasUnreadNotifications,
                         onClick = onNavigateToNotifications,
@@ -490,6 +512,7 @@ fun MainScreen(
                             },
                         )
                     }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -502,6 +525,15 @@ fun MainScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
             contentAlignment = Alignment.TopCenter,
+        ) {
+        // A large tablet: the button and the cards a little bigger (laid out so).
+        val homeDensity = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides if (useLargeTabletLayout) {
+                androidx.compose.ui.unit.Density(homeDensity.density * 1.05f, homeDensity.fontScale)
+            } else {
+                homeDensity
+            },
         ) {
         AnimatedContent(
             targetState = animatedTwoPaneLayout,
@@ -655,6 +687,12 @@ fun MainScreen(
                             modifier = Modifier
                                 .widthIn(max = tabletDetailsMaxWidth)
                                 .fillMaxWidth()
+                                .onGloballyPositioned { coords ->
+                                    if (useLargeTabletLayout) {
+                                        val b = coords.boundsInWindow()
+                                        cardsCenterX = (b.left + b.right) / 2f
+                                    }
+                                }
                                 .verticalScrollWithCues(rememberScrollState())
                                 .padding(vertical = 16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -814,6 +852,7 @@ fun MainScreen(
             ) {
                 PaymentSuccessBanner(onDismiss = viewModel::dismissPaymentSuccess)
             }
+        }
         }
         }
         }
@@ -2531,6 +2570,8 @@ private fun SubscriptionBottomSheet(
     InLayoutBottomSheet(
         state = sheetState,
         onDismiss = onDismiss,
+        // A large tablet: the sheet itself narrower, in the middle of the screen.
+        modifier = if (isLargeTabletLayout()) Modifier.widthIn(max = 820.dp) else Modifier,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             AppScaledContent {

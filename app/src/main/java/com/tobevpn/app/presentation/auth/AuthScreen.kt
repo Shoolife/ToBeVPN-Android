@@ -31,6 +31,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import com.tobevpn.app.presentation.components.fixedLayoutTextStyle
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -129,8 +134,22 @@ fun AuthScreen(
         )
     }
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title in the middle; back is a tab at the side.
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            stringResource(R.string.auth_title),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                        )
+                    },
+                )
+            } else
             TopAppBar(
                 title = { Text(stringResource(R.string.auth_title)) },
                 navigationIcon = {
@@ -144,10 +163,12 @@ fun AuthScreen(
             )
         },
     ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.TopCenter) {
         Column(
+            // A large tablet: a narrower column in the middle, as the other screens.
             modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
+                .then(if (largeTablet) Modifier.widthIn(max = 720.dp) else Modifier)
+                .fillMaxSize(),
         ) {
             // On success the method tabs fold away instead of vanishing.
             AnimatedVisibility(
@@ -161,10 +182,18 @@ fun AuthScreen(
                 )
             }
 
-            Column(
+            // The states are centred in an area as tall as the screen's free
+            // room: a state of another height swapping in no longer moves the
+            // whole block up and down (it shook when switching the tabs).
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxWidth(),
+            ) {
+            val stateAreaHeight = (maxHeight - 32.dp).coerceAtLeast(0.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
                     .verticalScrollWithCues(rememberScrollState())
                     .padding(horizontal = 32.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -183,9 +212,16 @@ fun AuthScreen(
                             SizeTransform(clip = false)
                     },
                     contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = stateAreaHeight),
                     label = "authState",
                 ) { state ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Stretched to the area's height: its content in the middle of it.
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
                         when (state) {
                             is AuthUiState.Idle -> IdleContent(
                                 onTelegramLogin = { viewModel.startTelegramAuth(context) },
@@ -222,7 +258,24 @@ fun AuthScreen(
                     }
                 }
             }
+            }
         }
+        }
+    }
+    if (largeTablet) {
+        com.tobevpn.app.presentation.settings.SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 }
 

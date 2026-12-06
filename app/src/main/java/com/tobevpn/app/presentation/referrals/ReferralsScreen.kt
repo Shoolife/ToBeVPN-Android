@@ -35,6 +35,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -137,8 +142,34 @@ fun ReferralsScreen(
         Color.Black
     }
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title in the middle; back is a tab at the side.
+            val barTitle: @Composable () -> Unit = {
+                    Text(
+                        text = stringResource(R.string.referrals_title),
+                        style = fixedLayoutTextStyle(
+                            if (largeTablet) MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)
+                            else MaterialTheme.typography.titleLarge,
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+            }
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = barTitle,
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = topBarContentColor,
+                        actionIconContentColor = topBarContentColor,
+                    ),
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -226,10 +257,41 @@ fun ReferralsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
+                refreshButton = if (largeTablet) {
+                    {
+                        IconButton(
+                            onClick = viewModel::refresh,
+                            enabled = !uiState.isAssigningReferrer,
+                        ) {
+                            SpinningRefreshIcon(
+                                spinning = uiState.isInitialLoading || uiState.isRefreshing,
+                                contentDescription = stringResource(R.string.refresh),
+                            )
+                        }
+                    }
+                } else null,
             )
         }
     }
+    if (largeTablet) {
+        com.tobevpn.app.presentation.settings.SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = TABLET_TOP_BAR_HEIGHT),
+        )
+    }
+    }
 }
+
+/** A large tablet: the top bar's height (the side tab centres under it, as on Settings). */
+private val TABLET_TOP_BAR_HEIGHT = 64.dp
 
 @Composable
 private fun ReferralContent(
@@ -245,6 +307,8 @@ private fun ReferralContent(
     onAssignReferrer: (Long) -> Unit,
     onClearReferrerAssignmentError: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A large tablet: Refresh, in the invitation card's corner. */
+    refreshButton: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -284,6 +348,77 @@ private fun ReferralContent(
         }
     }
 
+    val referrerBlock: @Composable () -> Unit = {
+        if (data.referrer == null) {
+            ReferrerInputCard(
+                value = referrerIdInput,
+                error = referrerAssignmentError,
+                limitedUntil = referrerLimitedUntil,
+                isSubmitting = isAssigningReferrer,
+                onValueChange = { rawValue ->
+                    referrerIdInput = rawValue
+                        .filter(Char::isDigit)
+                        .take(MAX_TELEGRAM_ID_DIGITS)
+                    onClearReferrerAssignmentError()
+                },
+                onRequestSubmit = { referrerId ->
+                    focusManager.clearFocus()
+                    pendingReferrerId = referrerId
+                },
+            )
+        } else {
+            ReferrerCard(
+                displayName = data.referrer.displayName,
+                telegramId = data.referrer.telegramId,
+            )
+        }
+    }
+    val summaryBlock: @Composable () -> Unit = {
+        Box(Modifier.graphicsLayer { alpha = refreshSwap.alpha }) {
+            if (isRefreshing) {
+                ReferralSummaryLoadingCard(alpha = refreshPlaceholderAlpha)
+            } else {
+                ReferralSummaryCard(
+                    total = data.total,
+                    onOpenList = { showInvitedFriendsSheet = true },
+                    onOpenRewards = { showRewardsDialog = true },
+                )
+            }
+        }
+    }
+    if (com.tobevpn.app.presentation.theme.isLargeTabletLayout()) {
+        // A large tablet: the invitation across the top, who invited you and
+        // your friends side by side under it (as on Promo codes).
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.TopCenter) {
+            val viewportHeight = maxHeight
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 1040.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    // In the middle of the screen (it still scrolls when taller).
+                    .heightIn(min = viewportHeight)
+                    .padding(horizontal = 72.dp)
+                    .padding(top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            ) {
+                ReferralHeroCard(
+                    referralUrl = referralUrl,
+                    enabled = referralUrl.isNotBlank(),
+                    onCopy = copyLink,
+                    onShare = shareLink,
+                    topEnd = refreshButton,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Box(modifier = Modifier.weight(1f)) { referrerBlock() }
+                    Box(modifier = Modifier.weight(1f)) { summaryBlock() }
+                }
+                if (error != null) {
+                    ReferralInlineError(error = error, onRetry = onRetry)
+                }
+            }
+        }
+    } else
     Box(
         modifier = modifier,
         contentAlignment = Alignment.TopCenter,
@@ -404,6 +539,10 @@ private fun ReferralHeroCard(
     enabled: Boolean,
     onCopy: () -> Unit,
     onShare: () -> Unit,
+    /** A large tablet: as tall as the cards beside it, its parts spread down it. */
+    fillHeight: Boolean = false,
+    /** In the card's top right corner (a large tablet: Refresh). */
+    topEnd: (@Composable () -> Unit)? = null,
 ) {
     val darkTheme = isSystemInDarkTheme()
     val primaryText = if (darkTheme) Color.White else MaterialTheme.colorScheme.onSurface
@@ -414,13 +553,15 @@ private fun ReferralHeroCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(if (fillHeight) Modifier.fillMaxHeight() else Modifier),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Column(
+            verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.Top,
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
                 .background(
                     Brush.linearGradient(
                         listOf(
@@ -460,6 +601,9 @@ private fun ReferralHeroCard(
                         style = fixedLayoutTextStyle(MaterialTheme.typography.bodyMedium),
                         color = secondaryText,
                     )
+                }
+                if (topEnd != null) {
+                    Box(modifier = Modifier.align(Alignment.Top)) { topEnd() }
                 }
             }
 
@@ -635,9 +779,13 @@ private fun ReferralSummaryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                // In the card's top right corner.
                 IconButton(
                     onClick = onOpenRewards,
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier
+                        .align(Alignment.Top)
+                        .offset(x = 8.dp, y = (-8).dp)
+                        .size(40.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
@@ -1023,40 +1171,60 @@ private fun InvitedFriendsBottomSheet(
 @Composable
 private fun ReferralSummaryLoadingCard(alpha: Float) {
     val placeholderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+    // Laid out as the real card (count, label, info, the list's button), so
+    // it is exactly as tall.
+    val bar: @Composable (Modifier, androidx.compose.ui.text.TextStyle) -> Unit = { m, style ->
+        Box(
+            modifier = m
+                .clip(RoundedCornerShape(8.dp))
+                .background(placeholderColor),
+        ) {
+            Text(" ", style = fixedLayoutTextStyle(style), color = Color.Transparent)
+        }
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp)
                 .alpha(alpha),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(placeholderColor),
-            )
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(
                     modifier = Modifier
-                        .width(52.dp)
-                        .height(30.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(48.dp)
+                        .clip(CircleShape)
                         .background(placeholderColor),
                 )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    bar(Modifier.width(52.dp), MaterialTheme.typography.headlineMedium)
+                    bar(Modifier.width(160.dp).padding(top = 2.dp), MaterialTheme.typography.bodyMedium)
+                }
                 Box(
                     modifier = Modifier
-                        .width(190.dp)
-                        .height(17.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .align(Alignment.Top)
+                        .offset(x = 8.dp, y = (-8).dp)
+                        .size(40.dp)
+                        .padding(7.dp)
+                        .clip(CircleShape)
                         .background(placeholderColor),
                 )
             }
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(placeholderColor),
+            )
         }
     }
 }

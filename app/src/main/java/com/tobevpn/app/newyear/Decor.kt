@@ -1,5 +1,8 @@
 package com.tobevpn.app.newyear
 
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -208,20 +211,23 @@ fun NewYearCountdown(onClick: () -> Unit) {
             now = NewYear.nowMillis()
         }
     }
-    val label = if (lastDay) {
+    val short = if (lastDay) {
         val s = (left / 1000).coerceAtLeast(0)
         "%02d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
     } else {
         val days = NewYear.daysToNewYear(now)
         pluralStringResource(R.plurals.newyear_days, days, days)
     }
+    // A large tablet: wider, with words («До Нового года 22 дня»), not taller.
+    val big = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    val label = if (big) stringResource(R.string.newyear_countdown_long, short) else short
     Row(
         modifier = Modifier
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = if (big) 26.dp else 10.dp, vertical = if (big) 2.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("🎄", fontSize = 13.sp)
@@ -230,7 +236,7 @@ fun NewYearCountdown(onClick: () -> Unit) {
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 5.dp),
+            modifier = Modifier.padding(start = if (big) 8.dp else 5.dp),
             maxLines = 1,
         )
     }
@@ -260,9 +266,16 @@ fun NewYearOfferDialog(visible: Boolean, onAccept: () -> Unit, onDismiss: () -> 
  * name and the bell as seen, not the button's edge.
  */
 @Composable
-fun TitleWithBadge(title: @Composable () -> Unit, badge: @Composable () -> Unit) {
+fun TitleWithBadge(
+    title: @Composable () -> Unit,
+    badge: @Composable () -> Unit,
+    /** The window x the chip's middle should stand at (a large tablet: over the cards' column); null: between the name and the bell. */
+    centerInWindow: Float? = null,
+) {
+    var selfLeft by remember { mutableFloatStateOf(0f) }
     androidx.compose.ui.layout.Layout(
         contents = listOf(title, badge),
+        modifier = Modifier.onGloballyPositioned { selfLeft = it.positionInWindow().x },
     ) { (titles, badges), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val b = badges.map { it.measure(loose) }
@@ -275,7 +288,13 @@ fun TitleWithBadge(title: @Composable () -> Unit, badge: @Composable () -> Unit)
         layout(width, height) {
             tt.forEach { it.placeRelative(0, (height - it.height) / 2) }
             val inset = 18.dp.roundToPx()
-            var x = titleW + (width + inset - titleW - badgeW) / 2
+            val between = titleW + (width + inset - titleW - badgeW) / 2
+            var x = if (centerInWindow != null) {
+                // Never an empty range: with no room left the chip stands right after the name.
+                val minX = titleW + 8.dp.roundToPx()
+                val maxX = (width - badgeW).coerceAtLeast(minX)
+                (centerInWindow - selfLeft - badgeW / 2f).toInt().coerceIn(minX, maxX)
+            } else between
             b.forEach {
                 it.placeRelative(x, (height - it.height) / 2)
                 x += it.width

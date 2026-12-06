@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -310,6 +312,19 @@ fun ServerListScreen(
     val standardListState = rememberLazyListState()
     val bypassListState = rememberLazyListState()
     val listState = if (showingBypass) bypassListState else standardListState
+    // A finished check re-sorts the list: a list at its top stays at its top
+    // (the first row's key moving down used to carry the view down with it).
+    var listAtTop by remember(listState) { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        androidx.compose.runtime.snapshotFlow {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        }.collect { listAtTop = it }
+    }
+    val serverOrder = displayedServers.map { serverListItemKey(it) }
+    remember(serverOrder) {
+        if (listAtTop) listState.requestScrollToItem(0)
+        serverOrder
+    }
     val topFadeAlpha = listState.startEdgeFade()
     val bottomFadeAlpha = listState.endEdgeFade()
 
@@ -328,19 +343,68 @@ fun ServerListScreen(
         onPauseOrDispose { viewModel.setScreenActive(false) }
     }
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    // Automatic, as the list's first item does it (a large tablet: a pill at the top).
+    val automaticEnabled = if (displayedProbeProgress != null) {
+        // Full-profile checks finish progressively. Let the
+        // user pick an already verified automatic candidate
+        // without waiting for every failed profile timeout.
+        displayedServers.any { it.ping > 0L }
+    } else if (displayedProfilePingsMeasured) {
+        // Once a full sweep exists, AUTO must never select a
+        // profile that only exposed an open TCP port.
+        displayedServers.any { it.ping > 0L }
+    } else {
+        !displayedLoading &&
+            displayedServers.any { it.isSelectable }
+    }
+    val selectAutomatic: () -> Unit = {
+        scope.launch {
+            val selected = if (showingBypass) {
+                viewModel
+                    .selectAutomaticBaseStationBypassServer()
+            } else {
+                viewModel.selectAutomaticServer()
+            }
+            if (selected) onBack()
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
+            val barTitle: @Composable () -> Unit = {
                     Text(
                         stringResource(R.string.server_select),
-                        style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge),
+                        style = fixedLayoutTextStyle(
+                            if (largeTablet) MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)
+                            else MaterialTheme.typography.titleLarge,
+                        ),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                     )
-                },
+            }
+            // A large tablet: the title in the middle; back is a tab at the side,
+            // Automatic and Refresh are square buttons beside the tabs.
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = barTitle,
+                    actions = {
+                        if (showingBypass &&
+                            baseStationBypassAccess == BaseStationBypassAccess.ALLOWED
+                        ) {
+                            FingerprintMenuButton(
+                                value = bypassFingerprint,
+                                tint = refreshIconColor,
+                                onSelect = viewModel::setBaseStationBypassFingerprint,
+                            )
+                        }
+                    },
+                )
+            } else
+            TopAppBar(
+                title = barTitle,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -392,16 +456,67 @@ fun ServerListScreen(
             )
         },
     ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
+                // A large tablet: a narrower column in the middle, as the other screens.
+                .then(if (largeTablet) Modifier.widthIn(max = 1040.dp).padding(horizontal = 56.dp) else Modifier)
+                .fillMaxSize(),
         ) {
             if (!isTv) {
-                ServerCategoryTabs(
-                    selected = selectedCategory,
-                    onSelected = { selectedCategory = it },
-                )
+                if (largeTablet) {
+                    // A large tablet: Automatic on the tabs' left, Refresh on their right.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SquareServerButton(
+                            selected = automaticServerSelection,
+                            enabled = automaticEnabled,
+                            onClick = selectAutomatic,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Bolt,
+                                contentDescription = stringResource(R.string.server_auto),
+                                tint = VpnGreen,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                        Box(modifier = Modifier.widthIn(max = 560.dp).weight(1f, fill = false)) {
+                            ServerCategoryTabs(
+                                selected = selectedCategory,
+                                onSelected = { selectedCategory = it },
+                                compact = true,
+                            )
+                        }
+                        SquareServerButton(
+                            selected = false,
+                            enabled = !showingBypass ||
+                                baseStationBypassAccess == BaseStationBypassAccess.ALLOWED,
+                            onClick = {
+                                if (showingBypass) {
+                                    viewModel.refreshBaseStationBypassServers()
+                                } else {
+                                    viewModel.refreshServers()
+                                }
+                            },
+                        ) {
+                            com.tobevpn.app.presentation.components.SpinningRefreshIcon(
+                                spinning = displayedLoading,
+                                contentDescription = stringResource(R.string.refresh),
+                                tint = refreshIconColor,
+                            )
+                        }
+                    }
+                } else
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ServerCategoryTabs(
+                        compact = largeTablet,
+                        selected = selectedCategory,
+                        onSelected = { selectedCategory = it },
+                    )
+                }
             }
             AnimatedVisibility(
                 visible = displayedProbeProgress != null,
@@ -446,10 +561,21 @@ fun ServerListScreen(
                 ),
             ) {
                 (displayedProbeProgress ?: lastDisplayedProbeProgress)?.let { progress ->
-                    ServerProbeProgressBar(
-                        progress = progress,
-                        metrics = metrics,
-                    )
+                    // A large tablet: not across the whole list, the same gap
+                    // above it (from the tabs) as below it (to the servers).
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (largeTablet) Modifier.padding(bottom = 4.dp) else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(modifier = if (largeTablet) Modifier.widthIn(max = 560.dp) else Modifier) {
+                            ServerProbeProgressBar(
+                                progress = progress,
+                                metrics = metrics,
+                            )
+                        }
+                    }
                 }
             }
             Box(
@@ -590,9 +716,11 @@ fun ServerListScreen(
                             }
                         }
                         val trailingWidth = with(density) { trailingWidthPx.toDp() }
+                        // A large tablet: the servers two to a row.
+                        val serverColumns = if (largeTablet) 2 else 1
                         val nameWidthPx = with(density) {
                             (
-                                listWidth -
+                                listWidth / serverColumns -
                                     metrics.cardHorizontalPadding * 2 -
                                     metrics.rowHorizontalPadding * 2 -
                                     metrics.flagColumnWidth -
@@ -649,7 +777,8 @@ fun ServerListScreen(
                                             BaseStationBypassExperimentalNotice(metrics)
                                         }
                                     }
-                                    item(
+                                    // A large tablet: Automatic is the pill at the top.
+                                    if (serverColumns != 2) item(
                                         key = if (showingBypass) {
                                             "automatic-bypass"
                                         } else {
@@ -659,47 +788,47 @@ fun ServerListScreen(
                                         androidx.compose.runtime.CompositionLocalProvider(
                                             com.tobevpn.app.newyear.LocalFrostKey provides "automatic",
                                         ) {
-                                        AutomaticServerItem(
-                                            // AUTO is a global mode, while its
-                                            // source belongs to one tab. Keep
-                                            // the mode visibly selected in the
-                                            // other tab and explain its source
-                                            // in the subtitle.
-                                            selected = automaticServerSelection,
-                                            description = automaticSelectionDescription,
-                                            enabled = if (displayedProbeProgress != null) {
-                                                // Full-profile checks finish progressively. Let the
-                                                // user pick an already verified automatic candidate
-                                                // without waiting for every failed profile timeout.
-                                                displayedServers.any { it.ping > 0L }
-                                            } else if (displayedProfilePingsMeasured) {
-                                                // Once a full sweep exists, AUTO must never select a
-                                                // profile that only exposed an open TCP port.
-                                                displayedServers.any { it.ping > 0L }
-                                            } else {
-                                                !displayedLoading &&
-                                                    displayedServers.any { it.isSelectable }
-                                            },
-                                            metrics = metrics,
-                                            isTv = isTv,
-                                            onClick = {
-                                                scope.launch {
-                                                    val selected = if (showingBypass) {
-                                                        viewModel
-                                                            .selectAutomaticBaseStationBypassServer()
-                                                    } else {
-                                                        viewModel.selectAutomaticServer()
+                                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                            AutomaticServerItem(
+                                                compact = serverColumns == 2,
+                                                // AUTO is a global mode, while its
+                                                // source belongs to one tab. Keep
+                                                // the mode visibly selected in the
+                                                // other tab and explain its source
+                                                // in the subtitle.
+                                                selected = automaticServerSelection,
+                                                description = automaticSelectionDescription,
+                                                enabled = if (displayedProbeProgress != null) {
+                                                    // Full-profile checks finish progressively. Let the
+                                                    // user pick an already verified automatic candidate
+                                                    // without waiting for every failed profile timeout.
+                                                    displayedServers.any { it.ping > 0L }
+                                                } else if (displayedProfilePingsMeasured) {
+                                                    // Once a full sweep exists, AUTO must never select a
+                                                    // profile that only exposed an open TCP port.
+                                                    displayedServers.any { it.ping > 0L }
+                                                } else {
+                                                    !displayedLoading &&
+                                                        displayedServers.any { it.isSelectable }
+                                                },
+                                                metrics = metrics,
+                                                isTv = isTv,
+                                                onClick = {
+                                                    scope.launch {
+                                                        val selected = if (showingBypass) {
+                                                            viewModel
+                                                                .selectAutomaticBaseStationBypassServer()
+                                                        } else {
+                                                            viewModel.selectAutomaticServer()
+                                                        }
+                                                        if (selected) onBack()
                                                     }
-                                                    if (selected) onBack()
-                                                }
-                                            },
-                                        )
+                                                },
+                                            )
+                                        }
                                         }
                                     }
-                                    items(
-                                        displayedServers,
-                                        key = { serverListItemKey(it) },
-                                    ) { server ->
+                                    val serverCell: @Composable (com.tobevpn.app.domain.model.Server) -> Unit = { server ->
                                         val selectable = server.isSelectable
                                         // The server's frost is its own, whatever row it lands
                                         // in: by its name (its address and keys may change).
@@ -747,6 +876,24 @@ fun ServerListScreen(
                                         )
                                         }
                                     }
+                                    if (serverColumns == 2) {
+                                        items(
+                                            displayedServers.chunked(2),
+                                            key = { "row:" + serverListItemKey(it.first()) },
+                                        ) { pair ->
+                                            Row(modifier = Modifier.fillMaxWidth()) {
+                                                pair.forEach { server ->
+                                                    Box(modifier = Modifier.weight(1f)) { serverCell(server) }
+                                                }
+                                                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    } else {
+                                        items(
+                                            displayedServers,
+                                            key = { serverListItemKey(it) },
+                                        ) { server -> serverCell(server) }
+                                    }
                                     item(key = "scroll-end-spacer") {
                                         Spacer(modifier = Modifier.height(16.dp))
                                     }
@@ -774,16 +921,35 @@ fun ServerListScreen(
             }
         }
     }
+    }
+    if (largeTablet) {
+        com.tobevpn.app.presentation.settings.SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
+    }
 }
 
 @Composable
 private fun ServerCategoryTabs(
     selected: ServerCategory,
     onSelected: (ServerCategory) -> Unit,
+    /** A large tablet: narrower, in the middle, not across the whole list. */
+    compact: Boolean = false,
 ) {
     val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier
+            .then(if (compact) Modifier.widthIn(max = 560.dp) else Modifier)
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
@@ -1112,6 +1278,8 @@ private fun AutomaticServerItem(
     metrics: ServerListMetrics,
     isTv: Boolean,
     onClick: () -> Unit,
+    /** A large tablet: narrower than the list, in the middle. */
+    compact: Boolean = false,
 ) {
     val isDark = isSystemInDarkTheme()
     val titleColor = if (isDark) MaterialTheme.colorScheme.onSurface else Color.Black
@@ -1129,6 +1297,7 @@ private fun AutomaticServerItem(
 
     Card(
         modifier = Modifier
+            .then(if (compact) Modifier.widthIn(max = 420.dp) else Modifier)
             .fillMaxWidth()
             .padding(
                 horizontal = metrics.cardHorizontalPadding,
@@ -1182,6 +1351,33 @@ private fun AutomaticServerItem(
             }
         }
     }
+}
+
+/** A large tablet: a square button with rounded corners beside the tabs (Automatic, Refresh). */
+@Composable
+private fun SquareServerButton(
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val isDark = isSystemInDarkTheme()
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = Modifier
+            .size(50.dp)
+            .clip(shape)
+            .background(
+                when {
+                    selected && isDark -> VpnGreen.copy(alpha = 0.14f)
+                    selected -> Color(0xFFE7F5EA)
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+            )
+            .border(1.dp, if (selected) VpnGreen.copy(alpha = if (isDark) 0.72f else 0.58f) else Color.Transparent, shape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 /** A server card exactly as the list draws it, for the settings preview. */

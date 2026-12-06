@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -143,8 +146,24 @@ fun StatsScreen(
     val routerTotal = remember(slots, routerAt) { slots.sumOf { routerAt(it.period) } }
     val rows = remember(slots, routerAt) { slots.filter { it.totalBytes + routerAt(it.period) > 0 } }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title in the middle; back is a tab at the side.
+            if (useLargeTabletLayout) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.stats_title),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -173,190 +192,335 @@ fun StatsScreen(
                 .padding(paddingValues),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Column(
-                modifier = if (useLargeTabletLayout) {
-                    Modifier.fillMaxSize()
-                } else {
-                    Modifier
-                        .widthIn(max = pageMaxWidth)
-                        .fillMaxSize()
-                },
-            ) {
-                Spacer(Modifier.height(8.dp))
-                HeroStatsCard(
-                    totalBytes = totalBytes,
-                    totalSessions = totalSessions,
-                    totalSeconds = totalSeconds,
-                    routerBytes = if (withRouter) routerTotal else null,
-                    // Fades follow the period and servers, not each minute of traffic.
-                    fadeKey = shownPeriod to (view?.source ?: serverSource),
-                    // The total is for the servers chosen, whatever the period.
-                    // (keyed as its own query is: by the chosen servers).
-                    totalFadeKey = serverSource,
-                    periodBytes = periodBytes,
-                )
+            val controls: @Composable () -> Unit = {
+                    Spacer(Modifier.height(8.dp))
+                    HeroStatsCard(
+                        totalBytes = totalBytes,
+                        totalSessions = totalSessions,
+                        totalSeconds = totalSeconds,
+                        routerBytes = if (withRouter) routerTotal else null,
+                        // Fades follow the period and servers, not each minute of traffic.
+                        fadeKey = shownPeriod to (view?.source ?: serverSource),
+                        // The total is for the servers chosen, whatever the period.
+                        // (keyed as its own query is: by the chosen servers).
+                        totalFadeKey = serverSource,
+                        periodBytes = periodBytes,
+                    )
 
-                Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(12.dp))
 
-                StatsServerSourceSelector(
-                    selected = serverSource,
-                    onSelected = viewModel::setServerSource,
-                )
+                    StatsServerSourceSelector(
+                        selected = serverSource,
+                        onSelected = viewModel::setServerSource,
+                    )
 
-                Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(8.dp))
 
-                // Period selector
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    StatsPeriod.entries.forEach { p ->
-                        FilterChip(
-                            selected = period == p,
-                            onClick = { viewModel.setPeriod(p) },
-                            label = {
-                                Text(
-                                    text = when (p) {
-                                        StatsPeriod.DAY -> stringResource(R.string.stats_period_day)
-                                        StatsPeriod.WEEK -> stringResource(R.string.stats_period_week)
-                                        StatsPeriod.MONTH -> stringResource(R.string.stats_period_month)
-                                    },
-                                    style = fixedLayoutTextStyle(
-                                        MaterialTheme.typography.labelLarge,
-                                    ),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = VpnBlue.copy(alpha = 0.25f),
-                                selectedLabelColor = VpnBlue,
-                            ),
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                // Another period or servers: the chart and rows cross-fade as
-                // the Router screen's content does (the old leaves quickly, the
-                // new comes in evenly), each with the rows read for it. New
-                // traffic within the same period only updates them.
-                AnimatedContent(
-                    // Keyed as the rows will be once read: the first rows appear
-                    // in place, with no "no data" moment fading out before them.
-                    targetState = StatsSection(shownPeriod, view?.source ?: serverSource, slots, rows, routerAt, loaded = view != null),
-                    contentKey = { it.period to it.source },
-                    transitionSpec = {
-                        fadeIn(tween(420, delayMillis = 120, easing = FastOutSlowInEasing)) togetherWith
-                            fadeOut(tween(220, easing = FastOutSlowInEasing))
-                    },
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    label = "stats-period",
-                ) { section ->
-                Column(Modifier.fillMaxSize()) {
-                if (!section.loaded) {
-                    Spacer(Modifier.fillMaxWidth().weight(1f))
-                } else if (section.rows.isEmpty()) {
-                    Box(
+                    // Period selector
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.stats_no_data),
-                            style = fixedLayoutTextStyle(MaterialTheme.typography.bodyLarge),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+                        StatsPeriod.entries.forEach { p ->
+                            FilterChip(
+                                selected = period == p,
+                                onClick = { viewModel.setPeriod(p) },
+                                label = {
+                                    Text(
+                                        text = when (p) {
+                                            StatsPeriod.DAY -> stringResource(R.string.stats_period_day)
+                                            StatsPeriod.WEEK -> stringResource(R.string.stats_period_week)
+                                            StatsPeriod.MONTH -> stringResource(R.string.stats_period_month)
+                                        },
+                                        style = fixedLayoutTextStyle(
+                                            MaterialTheme.typography.labelLarge,
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = VpnBlue.copy(alpha = 0.25f),
+                                    selectedLabelColor = VpnBlue,
+                                ),
+                            )
+                        }
                     }
-                } else {
-                    val statsListState = rememberLazyListState()
-                    val listScope = rememberCoroutineScope()
-                    // The bar tapped last: its row is scrolled to and lit up.
-                    var selectedPeriod by remember(section.period, section.source) { mutableStateOf<Long?>(null) }
-                    // Raised when the list has arrived at the row: its outline plays then.
-                    // The picked row's outline: it fades in once the list has
-                    // arrived, pulses twice and stays (the bar is simply outlined).
-                    val outline = remember(section.period, section.source) { Animatable(0f) }
-                    // A bar or a row picked: its row comes to the middle, or as near
-                    // it as the list scrolls (rows by its ends), lit up with its bar.
-                    // The row's outline pulses only when the pick came from its bar
-                    // (to show where it went); a tapped row is simply outlined.
-                    val pickRow: (Long, Boolean) -> Unit = { tapped, fromBar ->
+            }
+            val periods: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+                    // Another period or servers: the chart and rows cross-fade as
+                    // the Router screen's content does (the old leaves quickly, the
+                    // new comes in evenly), each with the rows read for it. New
+                    // traffic within the same period only updates them.
+                    AnimatedContent(
+                        // Keyed as the rows will be once read: the first rows appear
+                        // in place, with no "no data" moment fading out before them.
+                        targetState = StatsSection(shownPeriod, view?.source ?: serverSource, slots, rows, routerAt, loaded = view != null),
+                        contentKey = { it.period to it.source },
+                        transitionSpec = {
+                            fadeIn(tween(420, delayMillis = 120, easing = FastOutSlowInEasing)) togetherWith
+                                fadeOut(tween(220, easing = FastOutSlowInEasing))
+                        },
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        label = "stats-period",
+                    ) { section ->
+                    Column(Modifier.fillMaxSize()) {
+                    if (!section.loaded) {
+                        Spacer(Modifier.fillMaxWidth().weight(1f))
+                    } else if (section.rows.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.stats_no_data),
+                                style = fixedLayoutTextStyle(MaterialTheme.typography.bodyLarge),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    } else {
+                        val statsListState = rememberLazyListState()
+                        val listScope = rememberCoroutineScope()
+                        // The bar tapped last: its row is scrolled to and lit up.
+                        var selectedPeriod by remember(section.period, section.source) { mutableStateOf<Long?>(null) }
+                        // Raised when the list has arrived at the row: its outline plays then.
+                        // The picked row's outline: it fades in once the list has
+                        // arrived, pulses twice and stays (the bar is simply outlined).
+                        val outline = remember(section.period, section.source) { Animatable(0f) }
+                        // A bar or a row picked: its row comes to the middle, or as near
+                        // it as the list scrolls (rows by its ends), lit up with its bar.
+                        // The row's outline pulses only when the pick came from its bar
+                        // (to show where it went); a tapped row is simply outlined.
+                        val pickRow: (Long, Boolean) -> Unit = { tapped, fromBar ->
+                            val index = section.rows.indexOfFirst { it.period == tapped }
+                            if (index >= 0) {
+                                selectedPeriod = tapped
+                                listScope.launch {
+                                    outline.snapTo(0f)
+                                    statsListState.glideToCenter(index)
+                                    // The row's outline fades in; from a bar it also pulses twice.
+                                    outline.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
+                                    if (fromBar) {
+                                        repeat(2) {
+                                            outline.animateTo(0.35f, tween(320, easing = FastOutSlowInEasing))
+                                            outline.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // Animated chart card
+                        EnhancedTrafficChart(
+                            stats = section.slots,
+                            period = section.period,
+                            routerAt = section.routerAt,
+                            selectedPeriod = selectedPeriod,
+                            onBarClick = { tapped -> pickRow(tapped, true) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+
+                        // Period label
+                        Text(
+                            text = when (section.period) {
+                                StatsPeriod.DAY -> stringResource(R.string.stats_today_by_hour)
+                                StatsPeriod.WEEK -> stringResource(R.string.stats_week_by_day)
+                                StatsPeriod.MONTH -> stringResource(R.string.stats_month_by_week)
+                            },
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+
+                        val maxRowBytes = remember(section) {
+                            section.rows.maxOfOrNull { it.totalBytes + section.routerAt(it.period) }?.coerceAtLeast(1L) ?: 1L
+                        }
+                        LazyColumn(
+                            state = statsListState,
+                            modifier = Modifier.weight(1f).lazyScrollCues(statsListState),
+                        ) {
+                            items(section.rows) { stat ->
+                                EnhancedStatRow(
+                                    stat = stat,
+                                    period = section.period,
+                                    maxBytes = maxRowBytes,
+                                    routerBytes = section.routerAt(stat.period),
+                                    highlighted = stat.period == selectedPeriod,
+                                    outline = if (stat.period == selectedPeriod) outline.value else 0f,
+                                    onClick = { pickRow(stat.period, false) },
+                                )
+                            }
+                        }
+                    }
+                    }
+                    }
+            }
+            if (useLargeTabletLayout) {
+                // A large tablet: the totals and the choices on the left, the
+                // chart and the periods' data on the right.
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = 1120.dp)
+                        .fillMaxSize()
+                        .padding(horizontal = 56.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    // The chart stays with the totals on the left, the periods'
+                    // rows on the right: a bar picked brings its row into view.
+                    val section = StatsSection(shownPeriod, view?.source ?: serverSource, slots, rows, routerAt, loaded = view != null)
+                    val pickKey = section.period to section.source
+                    var tabletSelected by remember(pickKey) { mutableStateOf<Long?>(null) }
+                    val tabletOutline = remember(pickKey) { Animatable(0f) }
+                    val tabletListState = remember(pickKey) { androidx.compose.foundation.lazy.LazyListState() }
+                    val tabletScope = rememberCoroutineScope()
+                    val tabletPick: (Long, Boolean) -> Unit = { tapped, fromBar ->
                         val index = section.rows.indexOfFirst { it.period == tapped }
                         if (index >= 0) {
-                            selectedPeriod = tapped
-                            listScope.launch {
-                                outline.snapTo(0f)
-                                statsListState.glideToCenter(index)
-                                // The row's outline fades in; from a bar it also pulses twice.
-                                outline.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
+                            tabletSelected = tapped
+                            tabletScope.launch {
+                                tabletOutline.snapTo(0f)
+                                tabletListState.glideToCenter(index)
+                                tabletOutline.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
                                 if (fromBar) {
                                     repeat(2) {
-                                        outline.animateTo(0.35f, tween(320, easing = FastOutSlowInEasing))
-                                        outline.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+                                        tabletOutline.animateTo(0.35f, tween(320, easing = FastOutSlowInEasing))
+                                        tabletOutline.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
                                     }
                                 }
                             }
                         }
                     }
-                    // Animated chart card
-                    EnhancedTrafficChart(
-                        stats = section.slots,
-                        period = section.period,
-                        routerAt = section.routerAt,
-                        selectedPeriod = selectedPeriod,
-                        onBarClick = { tapped -> pickRow(tapped, true) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-
-                    // Period label
-                    Text(
-                        text = when (section.period) {
-                            StatsPeriod.DAY -> stringResource(R.string.stats_today_by_hour)
-                            StatsPeriod.WEEK -> stringResource(R.string.stats_week_by_day)
-                            StatsPeriod.MONTH -> stringResource(R.string.stats_month_by_week)
-                        },
-                        style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall),
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-
-                    val maxRowBytes = remember(section) {
-                        section.rows.maxOfOrNull { it.totalBytes + section.routerAt(it.period) }?.coerceAtLeast(1L) ?: 1L
+                    val sectionFade: androidx.compose.animation.AnimatedContentTransitionScope<StatsSection>.() -> androidx.compose.animation.ContentTransform = {
+                        fadeIn(tween(420, delayMillis = 120, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(tween(220, easing = FastOutSlowInEasing))
                     }
-                    LazyColumn(
-                        state = statsListState,
-                        modifier = Modifier.weight(1f).lazyScrollCues(statsListState),
+                    Column(
+                        modifier = Modifier.weight(1.25f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        items(section.rows) { stat ->
-                            EnhancedStatRow(
-                                stat = stat,
-                                period = section.period,
-                                maxBytes = maxRowBytes,
-                                routerBytes = section.routerAt(stat.period),
-                                highlighted = stat.period == selectedPeriod,
-                                outline = if (stat.period == selectedPeriod) outline.value else 0f,
-                                onClick = { pickRow(stat.period, false) },
-                            )
+                        controls()
+                        Spacer(Modifier.height(8.dp))
+                        AnimatedContent(
+                            targetState = section,
+                            contentKey = { it.period to it.source },
+                            transitionSpec = sectionFade,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = "stats-chart",
+                        ) { s ->
+                            if (s.loaded && s.rows.isNotEmpty()) {
+                                EnhancedTrafficChart(
+                                    stats = s.slots,
+                                    period = s.period,
+                                    routerAt = s.routerAt,
+                                    selectedPeriod = tabletSelected,
+                                    onBarClick = { tapped -> tabletPick(tapped, true) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(220.dp)
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                    Column(modifier = Modifier.weight(0.95f).fillMaxHeight()) {
+                        Spacer(Modifier.height(8.dp))
+                        AnimatedContent(
+                            targetState = section,
+                            contentKey = { it.period to it.source },
+                            transitionSpec = sectionFade,
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            label = "stats-rows",
+                        ) { s ->
+                            Column(Modifier.fillMaxSize()) {
+                                if (!s.loaded) {
+                                    Spacer(Modifier.fillMaxWidth().weight(1f))
+                                } else if (s.rows.isEmpty()) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().weight(1f),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.stats_no_data),
+                                            style = fixedLayoutTextStyle(MaterialTheme.typography.bodyLarge),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = when (s.period) {
+                                            StatsPeriod.DAY -> stringResource(R.string.stats_today_by_hour)
+                                            StatsPeriod.WEEK -> stringResource(R.string.stats_week_by_day)
+                                            StatsPeriod.MONTH -> stringResource(R.string.stats_month_by_week)
+                                        },
+                                        style = fixedLayoutTextStyle(MaterialTheme.typography.titleSmall),
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val maxRowBytes = remember(s) {
+                                        s.rows.maxOfOrNull { it.totalBytes + s.routerAt(it.period) }?.coerceAtLeast(1L) ?: 1L
+                                    }
+                                    LazyColumn(
+                                        state = tabletListState,
+                                        modifier = Modifier.weight(1f).lazyScrollCues(tabletListState),
+                                    ) {
+                                        items(s.rows) { stat ->
+                                            EnhancedStatRow(
+                                                stat = stat,
+                                                period = s.period,
+                                                maxBytes = maxRowBytes,
+                                                routerBytes = s.routerAt(stat.period),
+                                                highlighted = stat.period == tabletSelected,
+                                                outline = if (stat.period == tabletSelected) tabletOutline.value else 0f,
+                                                onClick = { tabletPick(stat.period, false) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                }
-                }
+            } else
+            Column(
+                modifier = Modifier
+                    .widthIn(max = pageMaxWidth)
+                    .fillMaxSize(),
+            ) {
+                controls()
+                Spacer(Modifier.height(8.dp))
+                periods()
             }
         }
+    }
+    if (useLargeTabletLayout) {
+        com.tobevpn.app.presentation.settings.SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 }
 

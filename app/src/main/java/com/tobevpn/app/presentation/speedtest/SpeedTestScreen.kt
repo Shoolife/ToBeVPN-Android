@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -135,8 +137,37 @@ fun SpeedTestScreen(
     )
     val history by viewModel.history.collectAsStateWithLifecycle()
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title in the middle; back is a tab at the side.
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.speed_test_title),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                    actions = {
+                        SpeedRouteBadge(
+                            viaVpn = viaVpn,
+                            viaBaseStationBypass = viaBaseStationBypass,
+                            viaRouter = viaRouter,
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .graphicsLayer { alpha = badgeAlpha },
+                        )
+                    },
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -172,121 +203,109 @@ fun SpeedTestScreen(
             )
         },
     ) { paddingValues ->
+        val measurement: @Composable () -> Unit = {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    SpeedGauge(
-                        speed = state.currentSpeed,
-                        phase = state.phase,
-                        hasError = state.errorRes != null,
-                        successful = state.phase == SpeedTestPhase.Done &&
-                            state.errorRes == null && state.downloadSpeed > 0.0,
-                        modifier = Modifier.size(248.dp),
-                    )
+            SpeedGauge(
+                speed = state.currentSpeed,
+                phase = state.phase,
+                hasError = state.errorRes != null,
+                successful = state.phase == SpeedTestPhase.Done &&
+                    state.errorRes == null && state.downloadSpeed > 0.0,
+                // A large tablet: the gauge bigger.
+                modifier = Modifier.size(if (largeTablet) 340.dp else 248.dp),
+            )
 
-                    AnimatedContent(
-                        targetState = state.phase to state.errorRes,
-                        transitionSpec = {
-                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 3 }) togetherWith
-                                (fadeOut(tween(140)) + slideOutVertically(tween(140)) { -it / 3 })
-                        },
-                        label = "speed-phase",
-                    ) { (phase, errorRes) ->
-                        Text(
-                            text = when {
-                                errorRes != null -> stringResource(errorRes)
-                                phase == SpeedTestPhase.Idle -> stringResource(R.string.speed_press_start)
-                                phase == SpeedTestPhase.Checking -> stringResource(R.string.speed_checking_connection)
-                                phase == SpeedTestPhase.Ping -> stringResource(R.string.speed_measuring_ping)
-                                phase == SpeedTestPhase.Download -> stringResource(R.string.speed_downloading)
-                                phase == SpeedTestPhase.Done -> stringResource(R.string.speed_done)
-                                else -> ""
-                            },
-                            style = fixedLayoutTextStyle(MaterialTheme.typography.bodyLarge),
-                            fontWeight = if (phase == SpeedTestPhase.Done && errorRes == null) {
-                                FontWeight.SemiBold
-                            } else {
-                                FontWeight.Normal
-                            },
-                            color = if (errorRes != null) VpnRed else MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp),
-                        )
-                    }
-
-                    AnimatedVisibility(
-                        visible = state.errorRes == null && (
-                            state.phase == SpeedTestPhase.Ping ||
-                                state.phase == SpeedTestPhase.Download ||
-                                state.phase == SpeedTestPhase.Done
-                            ),
-                        enter = fadeIn(tween(250)) +
-                            scaleIn(tween(250), initialScale = 0.94f) +
-                            expandVertically(
-                                animationSpec = tween(250, easing = FastOutSlowInEasing),
-                                expandFrom = Alignment.Top,
-                            ),
-                        exit = fadeOut(tween(220)) +
-                            scaleOut(tween(220), targetScale = 0.96f) +
-                            shrinkVertically(
-                                animationSpec = tween(260, easing = FastOutSlowInEasing),
-                                shrinkTowards = Alignment.Top,
-                            ),
-                    ) {
-                        MeasurementStages(
-                            phase = state.phase,
-                            modifier = Modifier.padding(top = 10.dp),
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp, start = 24.dp, end = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ResultCard(
-                            label = stringResource(R.string.speed_ping),
-                            value = if (state.ping > 0) "${state.ping}" else "—",
-                            unit = stringResource(R.string.speed_unit_ms),
-                            color = pingResultColor(state.ping),
-                            modifier = Modifier.weight(1f),
-                        )
-                        ResultCard(
-                            label = stringResource(R.string.speed_download),
-                            value = if (state.downloadSpeed > 0) "%.1f".format(state.downloadSpeed) else "—",
-                            unit = stringResource(R.string.speed_unit_mbps),
-                            color = if (state.downloadSpeed > 0) {
-                                downloadResultColor(state.downloadSpeed)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+            AnimatedContent(
+                targetState = state.phase to state.errorRes,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 3 }) togetherWith
+                        (fadeOut(tween(140)) + slideOutVertically(tween(140)) { -it / 3 })
+                },
+                label = "speed-phase",
+            ) { (phase, errorRes) ->
+                Text(
+                    text = when {
+                        errorRes != null -> stringResource(errorRes)
+                        phase == SpeedTestPhase.Idle -> stringResource(R.string.speed_press_start)
+                        phase == SpeedTestPhase.Checking -> stringResource(R.string.speed_checking_connection)
+                        phase == SpeedTestPhase.Ping -> stringResource(R.string.speed_measuring_ping)
+                        phase == SpeedTestPhase.Download -> stringResource(R.string.speed_downloading)
+                        phase == SpeedTestPhase.Done -> stringResource(R.string.speed_done)
+                        else -> ""
+                    },
+                    style = fixedLayoutTextStyle(MaterialTheme.typography.bodyLarge),
+                    fontWeight = if (phase == SpeedTestPhase.Done && errorRes == null) {
+                        FontWeight.SemiBold
+                    } else {
+                        FontWeight.Normal
+                    },
+                    color = if (errorRes != null) VpnRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                )
             }
 
-            OutlinedButton(
-                onClick = onNavigateToHistory,
+            AnimatedVisibility(
+                visible = state.errorRes == null && (
+                    state.phase == SpeedTestPhase.Ping ||
+                        state.phase == SpeedTestPhase.Download ||
+                        state.phase == SpeedTestPhase.Done
+                    ),
+                enter = fadeIn(tween(250)) +
+                    scaleIn(tween(250), initialScale = 0.94f) +
+                    expandVertically(
+                        animationSpec = tween(250, easing = FastOutSlowInEasing),
+                        expandFrom = Alignment.Top,
+                    ),
+                exit = fadeOut(tween(220)) +
+                    scaleOut(tween(220), targetScale = 0.96f) +
+                    shrinkVertically(
+                        animationSpec = tween(260, easing = FastOutSlowInEasing),
+                        shrinkTowards = Alignment.Top,
+                    ),
+            ) {
+                MeasurementStages(
+                    phase = state.phase,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                    .padding(top = 16.dp, start = 24.dp, end = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ResultCard(
+                    label = stringResource(R.string.speed_ping),
+                    value = if (state.ping > 0) "${state.ping}" else "—",
+                    unit = stringResource(R.string.speed_unit_ms),
+                    color = pingResultColor(state.ping),
+                    modifier = Modifier.weight(1f),
+                )
+                ResultCard(
+                    label = stringResource(R.string.speed_download),
+                    value = if (state.downloadSpeed > 0) "%.1f".format(state.downloadSpeed) else "—",
+                    unit = stringResource(R.string.speed_unit_mbps),
+                    color = if (state.downloadSpeed > 0) {
+                        downloadResultColor(state.downloadSpeed)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        }
+        val historyButton: @Composable (Modifier) -> Unit = { buttonModifier ->
+            OutlinedButton(
+                onClick = onNavigateToHistory,
+                modifier = buttonModifier,
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Icon(
@@ -327,7 +346,8 @@ fun SpeedTestScreen(
                     }
                 }
             }
-
+        }
+        val startButton: @Composable (Modifier) -> Unit = { buttonModifier ->
             // Start / Reset button
             // Same dark-grey CTA style as the "Купить" button in the
             // subscription sheet — they're both committed primary actions.
@@ -339,10 +359,7 @@ fun SpeedTestScreen(
                         viewModel.reset()
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 8.dp, bottom = 12.dp),
+                modifier = buttonModifier,
                 shape = RoundedCornerShape(16.dp),
                 colors = if (androidx.compose.foundation.isSystemInDarkTheme()) {
                     androidx.compose.material3.ButtonDefaults.buttonColors()
@@ -366,6 +383,74 @@ fun SpeedTestScreen(
                 )
             }
         }
+        if (largeTablet) {
+            // A large tablet: the gauge and results in the middle of the
+            // screen, History and Start side by side right under them.
+            Box(
+                modifier = Modifier.fillMaxSize().padding(paddingValues),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier.widthIn(max = 660.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    measurement()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 24.dp, start = 24.dp, end = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        historyButton(Modifier.weight(1f).height(56.dp))
+                        startButton(Modifier.weight(1f).height(56.dp))
+                    }
+                }
+            }
+        } else
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                measurement()
+            }
+
+            historyButton(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+            )
+
+            startButton(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 8.dp, bottom = 12.dp),
+            )
+        }
+    }
+    if (largeTablet) {
+        com.tobevpn.app.presentation.settings.SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 }
 
@@ -377,8 +462,27 @@ fun SpeedTestHistoryScreen(
 ) {
     val history by viewModel.history.collectAsStateWithLifecycle()
 
+    val largeTablet = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
+            // A large tablet: the title in the middle; back is a tab at the side.
+            if (largeTablet) {
+                androidx.compose.material3.CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.speed_history_title),
+                            style = fixedLayoutTextStyle(MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp)),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                )
+            } else
             TopAppBar(
                 title = {
                     Text(
@@ -404,10 +508,12 @@ fun SpeedTestHistoryScreen(
             )
         },
     ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.TopCenter) {
         Column(
+            // A large tablet: a narrower column in the middle, as the other screens.
             modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
+                .then(if (largeTablet) Modifier.widthIn(max = 880.dp).padding(horizontal = 48.dp) else Modifier)
+                .fillMaxSize(),
         ) {
             HistoryHeader(
                 count = history.size,
@@ -423,6 +529,22 @@ fun SpeedTestHistoryScreen(
                     .weight(1f),
             )
         }
+        }
+    }
+    if (largeTablet) {
+        com.tobevpn.app.presentation.settings.SideEdgeTab(
+            fromLeft = true,
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                // Where it stands on Settings and About: the middle under the top bar.
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 64.dp),
+        )
+    }
     }
 }
 
