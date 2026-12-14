@@ -83,6 +83,8 @@ fun SnowGlobeOverlay(modifier: Modifier = Modifier, light: Boolean = false) {
             native.save()
             native.scale(size.width / GLOBE_W, size.height / GLOBE_H)
             val c = Ctx(native)
+            // The base's opening first: the globe lies over it.
+            drawBaseTop(c)
             // Snow swirling in the glass.
             c.save()
             c.beginPath()
@@ -105,6 +107,8 @@ fun SnowGlobeOverlay(modifier: Modifier = Modifier, light: Boolean = false) {
             c.globalAlpha = 1
             c.restore()
             drawGlass(c, light)
+            // The base's front wall last: the sphere's bottom goes down behind it.
+            drawBaseBody(c)
             native.restore()
         }
     }
@@ -188,28 +192,56 @@ private fun drawGlass(c: Ctx, light: Boolean) {
     c.beginPath()
     c.ellipse(96, 62, 9, 5, -40 * PI / 180, 0, PI * 2)
     c.fill()
-    // The base.
+}
+
+/**
+ * The base's opening (its dark rim and cream top face), drawn first: the
+ * globe lies over it. The opening is as wide as the sphere where it goes in.
+ */
+private fun drawBaseTop(c: Ctx) {
+    c.fillStyle = "#7d0d1a"
+    c.beginPath()
+    c.ellipse(150, 242, 74.0, 8, 0, 0, PI * 2)
+    c.fill()
+    c.globalAlpha = 0.9
+    c.fillStyle = "#f6f1e8"
+    c.beginPath()
+    c.ellipse(150, 241, 70.0, 6, 0, 0, PI * 2)
+    c.fill()
+    c.globalAlpha = 1
+}
+
+/**
+ * The base's front wall, drawn after the glass: its top edge follows the front
+ * of the opening, so the bottom of the sphere goes down into the base, behind it.
+ */
+private fun drawBaseBody(c: Ctx) {
     c.fillStyle = "rgba(0, 0, 0, 0.4)"
     c.beginPath()
-    c.ellipse(150, 340, 112, 10, 0, 0, PI * 2)
+    c.ellipse(150, 332, 112, 10, 0, 0, PI * 2)
     c.fill()
-    val base = c.createLinearGradient(0, 258, 0, 346)
+    val base = c.createLinearGradient(0, 242, 0, 338)
     base.addColorStop(0, "#e2434f")
     base.addColorStop(0.55, "#b3162a")
     base.addColorStop(1, "#6e0b17")
     c.fillStyle = base
     c.beginPath()
-    c.moveTo(66, 258)
-    c.lineTo(234, 258)
-    c.lineTo(262, 336)
-    c.quadraticCurveTo(150, 348, 38, 336)
+    // the front half of the opening, left to right through its lowest point
+    c.ellipse(150, 242, 74.0, 8, 0, PI, 0, true)
+    c.lineTo(262, 328)
+    c.quadraticCurveTo(150, 340, 38, 328)
     c.closePath()
     c.fill()
-    c.strokeStyle = "rgba(255, 255, 255, 0.25)"
-    c.lineWidth = 2
+    // the dark lip of the opening's front and its lit edge
+    c.strokeStyle = "#7d0d1a"
+    c.lineWidth = 2.5
     c.beginPath()
-    c.moveTo(66, 258)
-    c.quadraticCurveTo(150, 270, 234, 258)
+    c.ellipse(150, 242, 73.0, 7.6, 0, PI, 0, true)
+    c.stroke()
+    c.strokeStyle = "rgba(255, 255, 255, 0.25)"
+    c.lineWidth = 1.5
+    c.beginPath()
+    c.ellipse(150, 244, 72.0, 8, 0, 0.9 * PI, 0.1 * PI, true)
     c.stroke()
     fun gold(x0: Double, x1: Double) = c.createLinearGradient(x0, 0, x1, 0).apply {
         addColorStop(0, "#a8781c")
@@ -217,32 +249,22 @@ private fun drawGlass(c: Ctx, light: Boolean) {
         addColorStop(0.6, "#f2c14e")
         addColorStop(1, "#8a6114")
     }
-    c.fillStyle = gold(54.0, 246.0)
+    c.fillStyle = gold(56.6, 243.4)
     c.beginPath()
-    c.moveTo(58, 282)
-    c.quadraticCurveTo(150, 294, 242, 282)
-    c.lineTo(246, 294)
-    c.quadraticCurveTo(150, 306, 54, 294)
+    c.moveTo(61.9, 274)
+    c.quadraticCurveTo(150, 286, 238.1, 274)
+    c.lineTo(243.4, 286)
+    c.quadraticCurveTo(150, 298, 56.6, 286)
     c.closePath()
     c.fill()
     c.globalAlpha = 0.9
     c.fillStyle = gold(38.0, 262.0)
     c.beginPath()
-    c.moveTo(44, 322)
-    c.quadraticCurveTo(150, 334, 256, 322)
-    c.lineTo(262, 336)
-    c.quadraticCurveTo(150, 348, 38, 336)
+    c.moveTo(44.2, 314)
+    c.quadraticCurveTo(150, 326, 255.8, 314)
+    c.lineTo(262, 328)
+    c.quadraticCurveTo(150, 340, 38, 328)
     c.closePath()
-    c.fill()
-    c.globalAlpha = 1
-    c.fillStyle = "#7d0d1a"
-    c.beginPath()
-    c.ellipse(150, 258, 84, 9, 0, 0, PI * 2)
-    c.fill()
-    c.globalAlpha = 0.9
-    c.fillStyle = "#f6f1e8"
-    c.beginPath()
-    c.ellipse(150, 257, 80, 7, 0, 0, PI * 2)
     c.fill()
     c.globalAlpha = 1
 }

@@ -33,6 +33,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.heightIn
+import com.tobevpn.app.presentation.components.verticalScrollWithCues
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -188,6 +193,9 @@ fun AchievementsBadge(count: Int, onClick: () -> Unit, modifier: Modifier = Modi
     }
 }
 
+/** Cards seen at once in the list; more scroll. */
+private const val MAX_VISIBLE_ACHIEVEMENTS = 5
+
 /** The list of the achievements had, in the app's dialog style. */
 @Composable
 fun AchievementsDialog(achievements: List<NewYear.Achievement>, onDismiss: () -> Unit) {
@@ -219,6 +227,8 @@ fun AchievementsDialog(achievements: List<NewYear.Achievement>, onDismiss: () ->
         earned = false
     }
     val dark = frostDark()
+    // Large tablets: the cards two to a row in a wider window.
+    val twoColumns = com.tobevpn.app.presentation.theme.isLargeTabletLayout()
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -252,8 +262,10 @@ fun AchievementsDialog(achievements: List<NewYear.Achievement>, onDismiss: () ->
                 ) {
                     androidx.compose.material3.Surface(
                         modifier = Modifier
-                            .padding(horizontal = 28.dp)
-                            .widthIn(min = 280.dp, max = 400.dp)
+                            // Never past the screen: the list scrolls inside instead.
+                            .systemBarsPadding()
+                            .padding(horizontal = 28.dp, vertical = 16.dp)
+                            .widthIn(min = 280.dp, max = if (twoColumns) 720.dp else 400.dp)
                             .fillMaxWidth()
                             .clickable(
                                 interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
@@ -313,22 +325,59 @@ fun AchievementsDialog(achievements: List<NewYear.Achievement>, onDismiss: () ->
                                     modifier = Modifier.padding(top = 2.dp),
                                 )
                                 androidx.compose.foundation.layout.Spacer(Modifier.size(16.dp))
+                                // At most five cards in view (measured off a shown one), the rest scrolled to.
+                                var cardHeight by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                                val density = androidx.compose.ui.platform.LocalDensity.current
+                                val listMax = if (cardHeight > 0) {
+                                    with(density) { (cardHeight * MAX_VISIBLE_ACHIEVEMENTS).toDp() } + 10.dp * (MAX_VISIBLE_ACHIEVEMENTS - 1)
+                                } else {
+                                    androidx.compose.ui.unit.Dp.Unspecified
+                                }
                                 Column(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = listMax)
+                                        // Takes what is left under Santa and the title; scrolls when
+                                        // the achievements are more than fit.
+                                        .weight(1f, fill = false)
+                                        // As the app's lists: the edge with more fades out, a small arrow there.
+                                        .verticalScrollWithCues(androidx.compose.foundation.rememberScrollState()),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    for (achievement in achievements) {
+                                    @Composable
+                                    fun Cell(achievement: NewYear.Achievement, modifier: Modifier) {
                                         if (achievement.id == NewYear.ACHIEVEMENT_SANTA && !santaAtOpen) {
                                             // Just found: unfolds into the list after Santa's turn.
                                             androidx.compose.animation.AnimatedVisibility(
                                                 visible = santaRevealed,
+                                                modifier = modifier,
                                                 enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(450)) +
                                                     androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(400, delayMillis = 200)),
                                             ) {
-                                                AchievementCard(achievement)
+                                                AchievementCard(achievement, Modifier.fillMaxHeight())
                                             }
                                         } else {
-                                            AchievementCard(achievement)
+                                            Box(modifier) { AchievementCard(achievement, Modifier.fillMaxHeight()) }
+                                        }
+                                    }
+                                    // One row of cards (one or two); its height measured for the five-row cap.
+                                    for (row in achievements.chunked(if (twoColumns) 2 else 1)) {
+                                        androidx.compose.foundation.layout.Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                                                .onSizeChanged {
+                                                    val revealing = row.any { it.id == NewYear.ACHIEVEMENT_SANTA && !santaAtOpen }
+                                                    if (it.height > 0 && !revealing) cardHeight = maxOf(cardHeight, it.height)
+                                                },
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            for (achievement in row) {
+                                                Cell(achievement, Modifier.weight(1f).fillMaxHeight())
+                                            }
+                                            if (twoColumns && row.size == 1) {
+                                                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                                            }
                                         }
                                     }
                                 }
@@ -369,6 +418,11 @@ internal fun AchievementCard(achievement: NewYear.Achievement, modifier: Modifie
         NewYear.ACHIEVEMENT_SANTA -> R.string.achievement_santa_title to R.string.achievement_santa_text
         NewYear.ACHIEVEMENT_HAT -> R.string.achievement_hat_title to R.string.achievement_hat_text
         NewYear.ACHIEVEMENT_SPEED -> R.string.achievement_speed_title to R.string.achievement_speed_text
+        NewYear.ACHIEVEMENT_YEAR -> R.string.achievement_year_title to R.string.achievement_year_text
+        NewYear.ACHIEVEMENT_SNOWBALL -> R.string.achievement_snowball_title to R.string.achievement_snowball_text
+        NewYear.ACHIEVEMENT_MIRACLE -> R.string.achievement_miracle_title to R.string.achievement_miracle_text
+        NewYear.ACHIEVEMENT_SALUTE -> R.string.achievement_salute_title to R.string.achievement_salute_text
+        NewYear.ACHIEVEMENT_SWEEP -> R.string.achievement_sweep_title to R.string.achievement_sweep_text
         else -> return
     }
     Row(
@@ -395,6 +449,15 @@ internal fun AchievementCard(achievement: NewYear.Achievement, modifier: Modifie
                 modifier = Modifier.size(46.dp),
             )
             NewYear.ACHIEVEMENT_SPEED -> SpeedBadge(Modifier.size(46.dp))
+            NewYear.ACHIEVEMENT_YEAR -> YearFlipBadge(Modifier.size(40.dp))
+            NewYear.ACHIEVEMENT_MIRACLE -> MiracleBadge(Modifier.size(42.dp))
+            NewYear.ACHIEVEMENT_SALUTE -> SaluteBadge(Modifier.size(42.dp))
+            NewYear.ACHIEVEMENT_SWEEP -> SweepBadge(Modifier.size(42.dp))
+            NewYear.ACHIEVEMENT_SNOWBALL -> androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.ny_wreath_pine),
+                contentDescription = null,
+                modifier = Modifier.size(46.dp),
+            )
             else -> ThiefBadge(Modifier.size(46.dp))
         }
         }
@@ -503,6 +566,11 @@ fun AchievementToastHost(modifier: Modifier = Modifier) {
     var visible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(id) {
         val next = id ?: return@LaunchedEffect
+        // Another one still showing: it slides away first, never swapped in place.
+        if (visible) {
+            visible = false
+            kotlinx.coroutines.delay(600)
+        }
         // After the result has shown.
         kotlinx.coroutines.delay(700)
         shown = next

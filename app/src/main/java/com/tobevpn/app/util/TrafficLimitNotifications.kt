@@ -47,10 +47,17 @@ class TrafficLimitNotifications @Inject constructor(
         if (evaluation.state != previous) {
             prefsDataStore.setTrafficLimitAlertState(evaluation.state)
         }
-        if (previous.notifiedThresholdMask != 0L &&
-            evaluation.state.notifiedThresholdMask == 0L
-        ) {
-            context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+        if (evaluation.allowanceRenewed) {
+            SafeDiagnostics.info(
+                TAG,
+                "Traffic allowance renewed: limit=${usage.bytesLimit} used=${usage.bytesUsed} " +
+                    "previous_limit=${previous.limitBytes} previous_used=${previous.lastUsedBytes} " +
+                    "previous_mask=${previous.notifiedThresholdMask}",
+            )
+            // The old warning no longer holds once there is traffic again.
+            if (evaluation.state.notifiedThresholdMask == 0L) {
+                context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+            }
         }
         evaluation.thresholdToNotify?.let { threshold ->
             showNotification(usage, threshold, prefsDataStore.getTrafficResetAt())
@@ -102,13 +109,16 @@ class TrafficLimitNotifications @Inject constructor(
             .setColor(context.getColor(R.color.notification_icon_color))
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
+            // Updating a warning still in the shade stays silent.
+            .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_REMINDER)
             .build()
 
         manager.notify(NOTIFICATION_ID, notification)
         SafeDiagnostics.info(
             TAG,
-            "Traffic limit notification shown: remaining_threshold_percent=${threshold.percent}",
+            "Traffic limit notification shown: remaining_threshold_percent=${threshold.percent} " +
+                "limit=${usage.bytesLimit} used=${usage.bytesUsed}",
         )
     }
 

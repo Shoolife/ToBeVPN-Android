@@ -419,6 +419,8 @@ fun SettingsScreen(
         },
         onDismiss = { showLogoutConfirm = false },
     )
+    // The avatar wreaths' picker (New Year), over the whole screen.
+    com.tobevpn.app.newyear.WreathPickerHost()
 }
 
 @Composable
@@ -843,12 +845,16 @@ internal fun AccountCard(
                         // can't do this because the label area starts mid-left-half.
                         val identity: @Composable () -> Unit = {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    ProfileAvatar(
-                                        photoUrl = authState.photoUrl.takeUnless { personalDataHidden },
-                                        // The tall card (a large tablet): bigger still.
-                                        size = if (vertical) SETTINGS_AVATAR_SIZE * 1.4f else SETTINGS_AVATAR_SIZE,
-                                        loading = avatarLoading && !personalDataHidden,
-                                    )
+                                    val avatarSize = if (vertical) SETTINGS_AVATAR_SIZE * 1.4f else SETTINGS_AVATAR_SIZE
+                                    // Snowballs at one's own avatar (New Year decor).
+                                    com.tobevpn.app.newyear.AvatarFunBox(size = avatarSize) {
+                                        ProfileAvatar(
+                                            photoUrl = authState.photoUrl.takeUnless { personalDataHidden },
+                                            // The tall card (a large tablet): bigger still.
+                                            size = avatarSize,
+                                            loading = avatarLoading && !personalDataHidden,
+                                        )
+                                    }
                                     if (!personalDataHidden) {
                                         Spacer(modifier = Modifier.height(if (vertical) 14.dp else 8.dp))
                                         ProfileNameBlock(
@@ -1024,14 +1030,22 @@ internal fun AccountCard(
             // The achievements had: a gold badge in the corner, opening their list.
             val achievements by com.tobevpn.app.newyear.NewYear.achievements.collectAsStateWithLifecycle()
             var achievementsOpen by remember { mutableStateOf(false) }
-            if (achievements.isNotEmpty()) {
+            val achievementsShown = com.tobevpn.app.newyear.NewYear.state.collectAsStateWithLifecycle().value.achievementsShown
+            // Fades and grows in with the first achievement (and out when switched off).
+            androidx.compose.animation.AnimatedVisibility(
+                visible = achievements.isNotEmpty() && achievementsShown,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .absoluteOffset(y = (-8).dp)
+                    .padding(end = 10.dp),
+                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(400)) +
+                    androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(400), initialScale = 0.6f),
+                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(300)) +
+                    androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(300), targetScale = 0.6f),
+            ) {
                 com.tobevpn.app.newyear.AchievementsBadge(
-                    count = achievements.size,
+                    count = maxOf(1, achievements.size),
                     onClick = { achievementsOpen = true },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .absoluteOffset(y = (-8).dp)
-                        .padding(end = 10.dp),
                 )
             }
             if (achievementsOpen) {

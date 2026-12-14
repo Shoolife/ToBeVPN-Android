@@ -1,13 +1,71 @@
 package com.tobevpn.app.presentation.servers
 
 import com.tobevpn.app.domain.model.Server
+import com.tobevpn.app.domain.model.ServerProtocol
 import com.tobevpn.app.domain.model.ServerSource
 import com.tobevpn.app.presentation.components.serverDisplayName
 import java.util.Locale
 
-fun stableServerId(server: Server): String = when (server.source) {
-    ServerSource.STANDARD -> "${server.address}:${server.port}:${server.sni}"
-    ServerSource.BASE_STATION_BYPASS -> server.id
+/**
+ * The id a selection is saved under: the profile's own id. For the main tab
+ * it is unique within the list (see [assignStandardServerIds]); for bypass it
+ * is the hash of the whole config.
+ */
+fun stableServerId(server: Server): String = server.id
+
+/**
+ * The main tab's id as it was before profiles sharing an address were told
+ * apart: `address:port:sni`, Hysteria2 with "hy2:" in front. Still the id of
+ * every profile whose address no other profile shares, so selections saved
+ * then keep working. (Selections were saved without the "hy2:" too.)
+ */
+internal fun legacyStandardServerId(server: Server): String =
+    (if (server.protocol == ServerProtocol.HYSTERIA2) "hy2:" else "") +
+        "${server.address}:${server.port}:${server.sni}"
+
+private fun legacyIdMatches(server: Server, selectedId: String): Boolean =
+    legacyStandardServerId(server) == selectedId ||
+        "${server.address}:${server.port}:${server.sni}" == selectedId ||
+        server.uuid == selectedId
+
+/** A profile renamed since its id was saved: the same address, port, SNI and route. */
+private fun samePlaceAs(server: Server, selectedId: String): Boolean =
+    selectedId.startsWith("${legacyStandardServerId(server)}:${vlessRouteId(server)}:")
+
+/**
+ * Ids for the main tab's profiles, one per profile, unique in the list:
+ * `address:port:sni:route:name` ("hy2:" in front for Hysteria2). `route` is
+ * the VLESS route id — the UUID's 7th and 8th bytes, which the panel sets per
+ * host so that one inbound can route its users differently (Xray's
+ * `vlessRoute`; 0 for Hysteria2 and for a UUID without one). So profiles on
+ * one host — «Нидерланды 33» and «Финляндия 2» at the same address, port
+ * and SNI — are told apart by their route and name, never replace one
+ * another in the cache, and a choice of one never lands on the other. The
+ * id is read straight from the profile, the same on every refresh and in any
+ * order; exact duplicates (all five the same) get a number.
+ *
+ * Selections saved before (`address:port:sni`) are still found: see
+ * [resolveSelectedServer].
+ */
+fun assignStandardServerIds(servers: List<Server>): List<Server> {
+    val used = HashMap<String, Int>()
+    return servers.map { server ->
+        val base = listOf(
+            legacyStandardServerId(server),
+            vlessRouteId(server).toString(),
+            server.name.trim().replace(Regex("\\s+"), " "),
+        ).joinToString(":")
+        val n = used.merge(base, 1, Int::plus) ?: 1
+        server.copy(id = if (n == 1) base else "$base~$n")
+    }
+}
+
+/** The VLESS route id: the UUID's 7th–8th bytes as a big-endian number (Xray's `vlessRoute`). */
+internal fun vlessRouteId(server: Server): Int {
+    if (server.protocol != ServerProtocol.VLESS) return 0
+    val groups = server.uuid.trim().split('-')
+    if (groups.size != 5 || groups[2].length != 4) return 0
+    return groups[2].toIntOrNull(16) ?: 0
 }
 
 fun serverSelectionKey(server: Server): String = when (server.source) {
@@ -48,15 +106,24 @@ fun isSelectedServer(
             selectedKey != null && serverSelectionKey(server) == selectedKey
         }
     }
-    val idMatches = selectedId != null && (
-        server.id == selectedId ||
-            stableServerId(server) == selectedId ||
-            server.uuid == selectedId
-        )
+    // One profile on its own can't tell a shared address or name from its
+    // own: where the list is at hand, ask [resolveSelectedServer] instead.
+    val idMatches = selectedId != null && (server.id == selectedId || legacyIdMatches(server, selectedId))
     val keyMatches = selectedKey != null && serverSelectionKey(server) == selectedKey
-    return idMatches || keyMatches
+    return if (selectedId != null && selectedKey != null) idMatches && keyMatches else idMatches || keyMatches
 }
 
+/**
+ * The one profile a saved selection means, or null. The list, Home and the
+ * connection all ask this, so the profile shown selected is the one connected.
+ *
+ * Main tab: the exact id first (ids are unique, see [assignStandardServerIds]);
+ * then an id saved before profiles sharing an address were told apart
+ * (`address:port:sni`), narrowed by the saved name when it fits several; then,
+ * the address having changed, the saved name alone. A name or legacy id that
+ * still fits several profiles is not guessed at: no selection (or, if allowed,
+ * the automatic fallback), to be chosen again.
+ */
 fun resolveSelectedServer(
     servers: List<Server>,
     selectedId: String?,
@@ -70,8 +137,35 @@ fun resolveSelectedServer(
     if (selectedId == null && selectedKey == null) {
         return fallbackServers.firstOrNull().takeIf { allowFallback }
     }
-    return availableServers.firstOrNull { isSelectedServer(it, selectedId, selectedKey) }
+    return exactSelection(availableServers, selectedId, selectedKey)
         ?: fallbackServers.firstOrNull().takeIf { allowFallback }
+}
+
+private fun exactSelection(servers: List<Server>, selectedId: String?, selectedKey: String?): Server? {
+    if (selectedId != null) {
+        servers.firstOrNull { it.id == selectedId }?.let { return it }
+    }
+    // Bypass: only its exact id (or, with none saved, its key).
+    val bypass = servers.filter { it.source == ServerSource.BASE_STATION_BYPASS }
+    if (automaticSelectionSource(selectedKey) == ServerSource.BASE_STATION_BYPASS || selectedId?.startsWith("bs:") == true) {
+        return bypass.firstOrNull { isSelectedServer(it, selectedId, selectedKey) }
+    }
+    val standard = servers.filter { it.source == ServerSource.STANDARD }
+    val byKey = { list: List<Server> -> list.filter { selectedKey != null && serverSelectionKey(it) == selectedKey } }
+    if (selectedId != null) {
+        val legacy = standard.filter { legacyIdMatches(it, selectedId) }
+        when {
+            legacy.size == 1 -> return legacy.single()
+            legacy.size > 1 -> return byKey(legacy).singleOrNull()
+        }
+    }
+    // Its name, if only one profile has it (the profile moved)...
+    byKey(standard).singleOrNull()?.let { return it }
+    // ...else the same place under a new name, if only one is there.
+    if (selectedId != null) {
+        return standard.filter { samePlaceAs(it, selectedId) }.singleOrNull()
+    }
+    return null
 }
 
 /**

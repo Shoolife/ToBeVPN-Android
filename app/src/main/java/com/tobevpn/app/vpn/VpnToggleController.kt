@@ -15,7 +15,6 @@ import com.tobevpn.app.domain.model.Server
 import com.tobevpn.app.domain.model.ServerSource
 import com.tobevpn.app.domain.model.UserPlan
 import com.tobevpn.app.domain.model.canUseBaseStationBypass
-import com.tobevpn.app.presentation.servers.isSelectedServer
 import com.tobevpn.app.presentation.servers.automaticSelectionSource
 import com.tobevpn.app.presentation.servers.resolveSelectedServer
 import com.tobevpn.app.presentation.servers.serverSelectionKey
@@ -102,13 +101,12 @@ class VpnToggleController @Inject constructor(
         // because MainViewModel refreshes the normal subscription. The final
         // connect path refreshes and ranks bypass servers once; here we only
         // replace a bypass selection when its exact profile disappeared.
-        val selectedStillAvailable = sourceServers.any {
-            it.isAvailable && isSelectedServer(
-                server = it,
-                selectedId = selection.selectedId,
-                selectedKey = selection.selectedKey,
-            )
-        }
+        val selectedStillAvailable = resolveSelectedServer(
+            servers = sourceServers,
+            selectedId = selection.selectedId,
+            selectedKey = selection.selectedKey,
+            allowFallback = false,
+        ) != null
         if (shouldKeepAutomaticSelectionOnRefresh(
                 source = selectionSource,
                 forceSelection = forceSelection,
@@ -282,9 +280,10 @@ class VpnToggleController @Inject constructor(
     ): Server? {
         val selectedId = server?.id ?: selection.selectedId
         val selectedKey = server?.let(::serverSelectionKey) ?: selection.selectedKey
-        return availableServers.firstOrNull { isSelectedServer(it, selectedId, selectedKey) }
+        return resolveSelectedServer(availableServers, selectedId, selectedKey, allowFallback = false)
             ?: server?.let { original ->
-                availableServers.firstOrNull { it.name == original.name }
+                // Renamed nowhere else: by its exact name, only if one has it.
+                availableServers.filter { it.name == original.name }.singleOrNull()
             }
     }
 

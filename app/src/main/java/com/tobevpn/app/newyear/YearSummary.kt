@@ -518,10 +518,14 @@ class SummaryMusic(internal val player: android.media.MediaPlayer, startMuted: B
 }
 
 @Composable
-private fun rememberSummaryMusic(): SummaryMusic? {
+internal fun rememberSummaryMusic(
+    @androidx.annotation.RawRes track: Int = R.raw.year_summary_music,
+    // Only the summary's own track may be swapped for a file in debug.
+    tryFile: Boolean = track == R.raw.year_summary_music,
+): SummaryMusic? {
     val context = androidx.compose.ui.platform.LocalContext.current
     val file = remember {
-        if (!NewYear.preview) null
+        if (!NewYear.preview || !tryFile) null
         else context.getExternalFilesDir("music")?.listFiles()
             ?.filter { it.isFile && it.extension.lowercase() in setOf("mp3", "m4a", "ogg", "aac", "wav", "flac") }
             ?.minByOrNull { it.name }
@@ -538,7 +542,7 @@ private fun rememberSummaryMusic(): SummaryMusic? {
             if (file != null) {
                 player.setDataSource(file.absolutePath)
             } else {
-                context.resources.openRawResourceFd(R.raw.year_summary_music).use {
+                context.resources.openRawResourceFd(track).use {
                     player.setDataSource(it.fileDescriptor, it.startOffset, it.length)
                 }
             }
@@ -700,6 +704,11 @@ private fun slidesOf(stats: YearlyStatsDto, local: LocalYear): List<Slide> {
             NewYear.ACHIEVEMENT_SANTA to R.string.achievement_santa_title,
             NewYear.ACHIEVEMENT_HAT to R.string.achievement_hat_title,
             NewYear.ACHIEVEMENT_SPEED to R.string.achievement_speed_title,
+            NewYear.ACHIEVEMENT_YEAR to R.string.achievement_year_title,
+            NewYear.ACHIEVEMENT_SNOWBALL to R.string.achievement_snowball_title,
+            NewYear.ACHIEVEMENT_MIRACLE to R.string.achievement_miracle_title,
+            NewYear.ACHIEVEMENT_SALUTE to R.string.achievement_salute_title,
+            NewYear.ACHIEVEMENT_SWEEP to R.string.achievement_sweep_title,
         )
         val found = local.achievements.mapNotNull { names[it] }.map { "🏅 " + stringResource(it) }
         out += Slide(
@@ -1215,6 +1224,18 @@ private fun GiftStage(reward: YearlyRewardDto?, onDismiss: () -> Unit) {
     val viewModel: YearSummaryViewModel = hiltViewModel()
     val gift by viewModel.gift.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
+    // Activated just now (not opened already claimed): Google Play's review
+    // dialog, a moment after, once a season. Play decides whether it shows.
+    val reviewActivity = androidx.activity.compose.LocalActivity.current
+    var activatedNow by remember { mutableStateOf(false) }
+    LaunchedEffect(gift) {
+        if (gift == GiftState.Activating) activatedNow = true
+        if (gift == GiftState.Done && activatedNow && reviewActivity != null) {
+            activatedNow = false
+            delay(1_800)
+            com.tobevpn.app.util.PlayReview.askOnce(reviewActivity, "newyear_gift_${NewYear.summaryYear()}")
+        }
+    }
     var tapped by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(1600); copied = false } }

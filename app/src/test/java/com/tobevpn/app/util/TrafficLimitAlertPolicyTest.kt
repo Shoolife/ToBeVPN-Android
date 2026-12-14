@@ -58,14 +58,63 @@ class TrafficLimitAlertPolicyTest {
     }
 
     @Test
-    fun `unlimited plan never emits an alert and clears old state`() {
+    fun `unlimited or unknown limit never emits and keeps the history`() {
+        val previous = TrafficLimitAlertState(LIMIT, LIMIT, 7L)
         val evaluation = evaluateTrafficLimitAlert(
             UsageInfo(bytesUsed = LIMIT, bytesLimit = 0L),
-            TrafficLimitAlertState(LIMIT, LIMIT, 7L),
+            previous,
         )
 
         assertNull(evaluation.thresholdToNotify)
-        assertEquals(TrafficLimitAlertState(), evaluation.state)
+        assertEquals(previous, evaluation.state)
+    }
+
+    /**
+     * The reported case: a 3 GB trial at 6.7% left, the limit written by the
+     * account API (3 GiB) and by the subscription header (3 GB) in turn, a
+     * zero limit now and then, the usage flipping 0.19 / 0.20 GB left between
+     * the local count and the server's. The 10% warning comes once.
+     */
+    @Test
+    fun `limit and usage flipping between sources warn only once`() {
+        val gib = 1024L * 1024L * 1024L
+        val limits = listOf(3L * gib, 3_000_000_000L, 0L, 3L * gib, 3_000_000_000L)
+        var state = TrafficLimitAlertState()
+        var shown = 0
+        repeat(60) { i ->
+            val limit = limits[i % limits.size]
+            val left = if (i % 2 == 0) 190L * 1024 * 1024 else 205L * 1024 * 1024
+            val used = (if (limit > 0) limit else 3L * gib) - left
+            val evaluation = evaluateTrafficLimitAlert(UsageInfo(bytesUsed = used, bytesLimit = limit), state)
+            if (evaluation.thresholdToNotify != null) shown++
+            assertEquals(false, evaluation.allowanceRenewed)
+            state = evaluation.state
+        }
+        assertEquals(1, shown)
+    }
+
+    @Test
+    fun `small limit change does not re-arm, a bigger plan does`() {
+        val gib = 1024L * 1024L * 1024L
+        val warned = evaluateTrafficLimitAlert(
+            UsageInfo(bytesUsed = 2_800L * 1024 * 1024, bytesLimit = 3L * gib),
+            TrafficLimitAlertState(),
+        )
+        assertEquals(TrafficRemainingThreshold.TEN, warned.thresholdToNotify)
+
+        val slightlyLower = evaluateTrafficLimitAlert(
+            UsageInfo(bytesUsed = 2_800L * 1024 * 1024, bytesLimit = 3_200_000_000L),
+            warned.state,
+        )
+        assertNull(slightlyLower.thresholdToNotify)
+
+        val upgraded = evaluateTrafficLimitAlert(
+            UsageInfo(bytesUsed = 2_800L * 1024 * 1024, bytesLimit = 50L * gib),
+            slightlyLower.state,
+        )
+        assertEquals(true, upgraded.allowanceRenewed)
+        assertNull(upgraded.thresholdToNotify)
+        assertEquals(0L, upgraded.state.notifiedThresholdMask)
     }
 
     private fun usage(usedPercent: Int): UsageInfo = UsageInfo(

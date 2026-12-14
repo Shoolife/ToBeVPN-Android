@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- New Year launcher icon: the shield in a snow globe (no base) on a dark blue
+     background (ic_launcher_background_ny): standing whole on a snowy hill, decorated fir trees and a snowman around it. The
+     night sky and the trees (ic_launcher_ball_back_ny, behind the shield) and
+     the hill, the snowman and the glass (ic_launcher_ball_front_ny, over
+     it) are full-size transparent layers, 432 px = 108 dp at xxxhdpi, so they
+     scale with the icon on every launcher. Shipped in a release; the January
+     release points mipmap-anydpi-v26/ic_launcher*.xml back to the old layers. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <bitmap
+            android:filter="true"
+            android:gravity="fill"
+            android:src="@drawable/ic_launcher_ball_back_ny" />
+    </item>
+    <item android:drawable="@drawable/ic_launcher_shield_ny" />
+    <item>
+        <bitmap
+            android:filter="true"
+            android:gravity="fill"
+            android:src="@drawable/ic_launcher_ball_front_ny" />
+    </item>
+</layer-list>

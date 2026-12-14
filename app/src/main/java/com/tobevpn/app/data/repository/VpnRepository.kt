@@ -141,7 +141,11 @@ class VpnRepository @Inject constructor(
         val parsedServers = links.mapNotNull { link ->
             VlessUrlParser.parse(link) ?: Hysteria2UrlParser.parse(link)
         }
-        val servers = parsedServers.filter { it.isAvailable }
+        // One unique id per profile, also for profiles sharing an address
+        // (else one would replace the other in the cache and the selection).
+        val servers = com.tobevpn.app.presentation.servers.assignStandardServerIds(
+            parsedServers.filter { it.isAvailable },
+        )
         SafeDiagnostics.trace(
             TAG,
             "Subscription server profile parsed: links=${links.size} " +
@@ -379,12 +383,10 @@ class VpnRepository @Inject constructor(
         return serverDao.getAll().map { it.toDomain() }.filter { it.isAvailable }
     }
 
-    // Hysteria2 often shares host:port with a VLESS inbound (UDP vs TCP 443);
-    // the prefix keeps the two apart, and VLESS ids stay as they were so a
-    // saved selection survives the update.
-    private fun serverId(server: Server) =
-        (if (server.protocol == ServerProtocol.HYSTERIA2) "hy2:" else "") +
-            "${server.address}:${server.port}:${server.sni}"
+    // Set by assignStandardServerIds: `address:port:sni` ("hy2:" in front for
+    // Hysteria2, which often shares host:port with a VLESS inbound), plus a
+    // hash where several profiles share it.
+    private fun serverId(server: Server) = server.id
 
     private fun normalizedServerName(name: String): String = name
         .trim()

@@ -57,6 +57,19 @@ jobs:
           rm geosite-full.dat
           echo "Russian sites list: release $tag"
 
+      - name: Unpack the private New Year greetings
+        # Their photos, names and Telegram IDs are in the repository only
+        # encrypted (scripts/friends.sh); without the secret the app is built
+        # without them (src/nofriends).
+        env:
+          FRIENDS_PASSPHRASE: ${{ secrets.FRIENDS_PASSPHRASE }}
+        run: |
+          if [ -n "$FRIENDS_PASSPHRASE" ]; then
+            scripts/friends.sh unpack
+          else
+            echo "::warning::FRIENDS_PASSPHRASE is not set: building without the greetings"
+          fi
+
       - name: Restore release keystore
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -182,6 +195,7 @@ jobs:
         if: always()
         run: |
           rm -f tobevpn-release.jks local.properties
+          rm -rf app/src/friends
 
   release:
     needs: build

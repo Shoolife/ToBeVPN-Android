@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.2"
+agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.14"
 composeBom = "2026.11.01"
@@ -27,6 +27,7 @@ sqliteKtx = "2.7.1"
 zxing = "3.5.4"
 zxingEmbedded = "4.3.0"
 playBilling = "9.1.0"
+playReview = "2.0.2"
 coil = "3.6.3"
 windowManager = "1.5.1"
 
@@ -74,6 +75,7 @@ bouncycastle-prov = { group = "org.bouncycastle", name = "bcprov-jdk18on", versi
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 zxing-android-embedded = { group = "com.journeyapps", name = "zxing-android-embedded", version.ref = "zxingEmbedded" }
 play-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "playBilling" }
+play-review-ktx = { group = "com.google.android.play", name = "review-ktx", version.ref = "playReview" }
 
 # Image loading (Telegram avatar, etc.)
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }

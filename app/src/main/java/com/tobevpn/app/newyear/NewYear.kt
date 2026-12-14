@@ -20,6 +20,11 @@ object NewYear {
     /** Each part of the decor, on or off on its own (all on by default). */
     enum class Part(val key: String) {
         SNOW("snow"), LOGO("logo"), OUTFIT("outfit"), FROST("frost"), COUNTDOWN("countdown"), SPLASH("splash"),
+        SCENES("scenes"),
+        // The secrets: their switches show only once each is found, so the
+        // settings give none of them away.
+        FIREWORKS("fireworks"), SNOWBALLS("snowballs"), YEAR_FLIP("year_flip"), ABOUT_HAT("about_hat"),
+        ACHIEVEMENTS("achievements_shown"),
     }
     enum class Wear(val key: String) { SCARF("scarf"), HAT("hat"), FURHAT("furhat") }
 
@@ -32,6 +37,16 @@ object NewYear {
         val frost: Boolean = true,
         val countdown: Boolean = true,
         val splash: Boolean = true,
+        /** The moments on the power button (on: the moon; off: the snow globe). */
+        val scenes: Boolean = true,
+        val fireworks: Boolean = true,
+        val snowballs: Boolean = true,
+        val yearFlip: Boolean = true,
+        val aboutHat: Boolean = true,
+        /** The achievements' badge and cards (they are still earned, quietly). */
+        val achievementsShown: Boolean = true,
+        /** The title's fireworks have been seen (their switch shows). */
+        val fireworksFound: Boolean = false,
         val wear: Wear = Wear.FURHAT,
     )
 
@@ -47,6 +62,18 @@ object NewYear {
     private const val KEY_ACH_HAT_AT = "achievement_hat_at"
     private const val KEY_ACH_SPEED = "achievement_speed"
     private const val KEY_ACH_SPEED_AT = "achievement_speed_at"
+    private const val KEY_ACH_YEAR = "achievement_year"
+    private const val KEY_ACH_SNOWBALL = "achievement_snowball"
+    private const val KEY_ACH_SNOWBALL_AT = "achievement_snowball_at"
+    private const val KEY_WREATH = "avatar_wreath"
+    private const val KEY_ACH_MIRACLE = "achievement_miracle"
+    private const val KEY_ACH_SALUTE = "achievement_salute"
+    private const val KEY_ACH_SALUTE_AT = "achievement_salute_at"
+    private const val KEY_ACH_SWEEP = "achievement_sweep"
+    private const val KEY_FOUND_FIREWORKS = "found_fireworks"
+    private const val KEY_ACH_SWEEP_AT = "achievement_sweep_at"
+    private const val KEY_ACH_MIRACLE_AT = "achievement_miracle_at"
+    private const val KEY_ACH_YEAR_AT = "achievement_year_at"
     /** Where older builds kept the drifts between launches (now removed). */
     private const val KEY_DRIFTS = "drifts"
     private const val WINDOW_END_DAY_IN_JANUARY = 14
@@ -73,6 +100,7 @@ object NewYear {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         savedOffset = prefs?.getLong(KEY_OFFSET, 0L) ?: 0L
         refreshAchievements()
+        _avatarWreath.value = prefs?.getString(KEY_WREATH, null)
         // Snow is no longer kept between launches, and blowing at the phone
         // is gone: drop what older builds saved for them.
         prefs?.edit()?.remove(KEY_DRIFTS)?.remove("breath")?.apply()
@@ -181,6 +209,13 @@ object NewYear {
             frost = p.getBoolean(Part.FROST.key, true),
             countdown = p.getBoolean(Part.COUNTDOWN.key, true),
             splash = p.getBoolean(Part.SPLASH.key, true),
+            scenes = p.getBoolean(Part.SCENES.key, true),
+            fireworks = p.getBoolean(Part.FIREWORKS.key, true),
+            snowballs = p.getBoolean(Part.SNOWBALLS.key, true),
+            yearFlip = p.getBoolean(Part.YEAR_FLIP.key, true),
+            aboutHat = p.getBoolean(Part.ABOUT_HAT.key, true),
+            achievementsShown = p.getBoolean(Part.ACHIEVEMENTS.key, true),
+            fireworksFound = p.getBoolean(KEY_FOUND_FIREWORKS, false),
             wear = Wear.entries.firstOrNull { it.key == p.getString(KEY_WEAR, null) } ?: Wear.FURHAT,
         )
         decorOn.value = _state.value.active && _state.value.frost
@@ -201,6 +236,14 @@ object NewYear {
 
     fun setPart(part: Part, enabled: Boolean) {
         prefs?.edit()?.putBoolean(part.key, enabled)?.apply()
+        refresh()
+    }
+
+    /** The title's fireworks seen for the first time: their switch appears in the settings. */
+    fun markFireworksFound() {
+        val p = prefs ?: return
+        if (p.getBoolean(KEY_FOUND_FIREWORKS, false)) return
+        p.edit().putBoolean(KEY_FOUND_FIREWORKS, true).apply()
         refresh()
     }
 
@@ -248,6 +291,11 @@ object NewYear {
             if (p.getBoolean(KEY_ACH_SANTA, false)) add(Achievement(ACHIEVEMENT_SANTA, p.getLong(KEY_ACH_SANTA_AT, 0L)))
             if (p.getBoolean(KEY_ACH_HAT, false)) add(Achievement(ACHIEVEMENT_HAT, p.getLong(KEY_ACH_HAT_AT, 0L)))
             if (p.getBoolean(KEY_ACH_SPEED, false)) add(Achievement(ACHIEVEMENT_SPEED, p.getLong(KEY_ACH_SPEED_AT, 0L)))
+            if (p.getBoolean(KEY_ACH_YEAR, false)) add(Achievement(ACHIEVEMENT_YEAR, p.getLong(KEY_ACH_YEAR_AT, 0L)))
+            if (p.getBoolean(KEY_ACH_SNOWBALL, false)) add(Achievement(ACHIEVEMENT_SNOWBALL, p.getLong(KEY_ACH_SNOWBALL_AT, 0L)))
+            if (p.getBoolean(KEY_ACH_MIRACLE, false)) add(Achievement(ACHIEVEMENT_MIRACLE, p.getLong(KEY_ACH_MIRACLE_AT, 0L)))
+            if (p.getBoolean(KEY_ACH_SALUTE, false)) add(Achievement(ACHIEVEMENT_SALUTE, p.getLong(KEY_ACH_SALUTE_AT, 0L)))
+            if (p.getBoolean(KEY_ACH_SWEEP, false)) add(Achievement(ACHIEVEMENT_SWEEP, p.getLong(KEY_ACH_SWEEP_AT, 0L)))
         }
     }
 
@@ -255,6 +303,11 @@ object NewYear {
     const val ACHIEVEMENT_SANTA = "santa"
     const val ACHIEVEMENT_HAT = "hat"
     const val ACHIEVEMENT_SPEED = "speed"
+    const val ACHIEVEMENT_YEAR = "year"
+    const val ACHIEVEMENT_SNOWBALL = "snowball"
+    const val ACHIEVEMENT_MIRACLE = "miracle"
+    const val ACHIEVEMENT_SALUTE = "salute"
+    const val ACHIEVEMENT_SWEEP = "sweep"
 
     /** Speed tests in the history for "Speed demon". */
     const val SPEED_TESTS_FOR_ACHIEVEMENT = 10
@@ -285,6 +338,66 @@ object NewYear {
         val p = prefs ?: return false
         if (p.getBoolean(KEY_ACH_HAT, false)) return false
         p.edit().putBoolean(KEY_ACH_HAT, true).putLong(KEY_ACH_HAT_AT, nowMillis()).apply()
+        refreshAchievements()
+        return true
+    }
+
+    /**
+     * Pelted one's own avatar with snow until Santa's hand wiped it: true the
+     * first time (its card shown over the screen). It opens the avatar wreaths.
+     */
+    fun unlockSnowballAchievement(): Boolean {
+        val p = prefs ?: return false
+        if (p.getBoolean(KEY_ACH_SNOWBALL, false)) return false
+        p.edit().putBoolean(KEY_ACH_SNOWBALL, true).putLong(KEY_ACH_SNOWBALL_AT, nowMillis()).apply()
+        refreshAchievements()
+        _justEarned.value = ACHIEVEMENT_SNOWBALL
+        return true
+    }
+
+    /** Saw Santa's sleigh fly across the moon (the VPN coming on): the first time, its card shown. */
+    fun unlockMiracleAchievement() {
+        val p = prefs ?: return
+        if (p.getBoolean(KEY_ACH_MIRACLE, false)) return
+        p.edit().putBoolean(KEY_ACH_MIRACLE, true).putLong(KEY_ACH_MIRACLE_AT, nowMillis()).apply()
+        refreshAchievements()
+        _justEarned.value = ACHIEVEMENT_MIRACLE
+    }
+
+    /** Three volleys of fireworks in the sky at once (the title tapped): the first time, its card shown. */
+    fun unlockSaluteAchievement() {
+        val p = prefs ?: return
+        if (p.getBoolean(KEY_ACH_SALUTE, false)) return
+        p.edit().putBoolean(KEY_ACH_SALUTE, true).putLong(KEY_ACH_SALUTE_AT, nowMillis()).apply()
+        refreshAchievements()
+        _justEarned.value = ACHIEVEMENT_SALUTE
+    }
+
+    /** Whether the snow clearer is had: Home's snow stops checking for it. */
+    fun hasSweepAchievement(): Boolean = prefs?.getBoolean(KEY_ACH_SWEEP, false) ?: true
+
+    /** Every block on Home swept clean of a good fall of snow at once: the first time, its card shown. */
+    fun unlockSweepAchievement() {
+        val p = prefs ?: return
+        if (p.getBoolean(KEY_ACH_SWEEP, false)) return
+        p.edit().putBoolean(KEY_ACH_SWEEP, true).putLong(KEY_ACH_SWEEP_AT, nowMillis()).apply()
+        refreshAchievements()
+        _justEarned.value = ACHIEVEMENT_SWEEP
+    }
+
+    private val _avatarWreath = MutableStateFlow<String?>(null)
+    /** The wreath round the avatar (a [AvatarWreath] key), null for none. */
+    val avatarWreath: StateFlow<String?> = _avatarWreath.asStateFlow()
+    fun setAvatarWreath(key: String?) {
+        prefs?.edit()?.putString(KEY_WREATH, key)?.apply()
+        _avatarWreath.value = key
+    }
+
+    /** Turned the year over on the copyright line in About: true the first time. */
+    fun unlockYearAchievement(): Boolean {
+        val p = prefs ?: return false
+        if (p.getBoolean(KEY_ACH_YEAR, false)) return false
+        p.edit().putBoolean(KEY_ACH_YEAR, true).putLong(KEY_ACH_YEAR_AT, nowMillis()).apply()
         refreshAchievements()
         return true
     }

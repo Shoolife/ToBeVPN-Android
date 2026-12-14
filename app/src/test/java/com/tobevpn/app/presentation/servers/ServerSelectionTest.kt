@@ -160,6 +160,94 @@ class ServerSelectionTest {
         assertEquals(listOf("fast", "slow", "failed"), sorted.map(Server::id))
     }
 
+    // Two main-tab profiles on one host: «Нидерланды 33» and «Финляндия 2»
+    // with the same address, port and SNI (and the same account uuid).
+    private fun sharedPair(): Pair<Server, Server> {
+        val base = Server(
+            id = "uuid",
+            name = "Нидерланды 33",
+            address = "edge.example",
+            port = 443,
+            uuid = "uuid",
+            sni = "cdn.example",
+            source = ServerSource.STANDARD,
+        )
+        val (nl, fi) = assignStandardServerIds(listOf(base, base.copy(name = "Финляндия 2")))
+        return nl to fi
+    }
+
+    @Test
+    fun `ids are address, port, sni, vless route and name`() {
+        val (nl, fi) = sharedPair()
+        val routed = nl.copy(uuid = "0b5c0e3a-1d2f-000e-9a1b-2c3d4e5f6a7b", name = "Нидерланды 33")
+        val hy2 = nl.copy(protocol = ServerProtocol.HYSTERIA2, name = "Нидерланды 33")
+        val ids = assignStandardServerIds(listOf(nl, fi, routed, hy2)).map(Server::id)
+
+        assertEquals("edge.example:443:cdn.example:0:Нидерланды 33", ids[0])
+        assertEquals("edge.example:443:cdn.example:0:Финляндия 2", ids[1])
+        assertEquals("edge.example:443:cdn.example:14:Нидерланды 33", ids[2])
+        assertEquals("hy2:edge.example:443:cdn.example:0:Нидерланды 33", ids[3])
+        assertEquals(4, ids.toSet().size)
+        // The same in any order.
+        assertEquals(ids[1], assignStandardServerIds(listOf(hy2, fi, nl)).first { it.name == fi.name }.id)
+    }
+
+    @Test
+    fun `a renamed profile keeps its selection when its address is its own`() {
+        val lone = assignStandardServerIds(listOf(Server(id = "x", name = "Германия 1", address = "de.example", port = 443, uuid = "uuid", sni = "de.example"))).single()
+        val renamed = assignStandardServerIds(listOf(lone.copy(name = "Германия 1 (новый)"))).single()
+        assertEquals(renamed, resolveSelectedServer(listOf(renamed), lone.id, serverSelectionKey(lone), allowFallback = false))
+        // Two at that address now: the old name fits neither, so not guessed.
+        val (nl, fi) = sharedPair()
+        assertNull(resolveSelectedServer(listOf(nl, fi), "edge.example:443:cdn.example:0:Швеция 1", "швеция 1", allowFallback = false))
+    }
+
+    @Test
+    fun `exact duplicates still get distinct ids`() {
+        val (nl, _) = sharedPair()
+        val ids = assignStandardServerIds(listOf(nl, nl, nl)).map(Server::id)
+        assertEquals(3, ids.toSet().size)
+    }
+
+    @Test
+    fun `choosing either shared profile resolves to it in any list order`() {
+        val (nl, fi) = sharedPair()
+        for (list in listOf(listOf(nl, fi), listOf(fi, nl))) {
+            for (chosen in listOf(nl, fi)) {
+                val resolved = resolveSelectedServer(
+                    servers = list,
+                    selectedId = stableServerId(chosen),
+                    selectedKey = serverSelectionKey(chosen),
+                    allowFallback = false,
+                )
+                assertEquals(chosen, resolved)
+            }
+        }
+    }
+
+    @Test
+    fun `an old address id is narrowed by the saved name`() {
+        val (nl, fi) = sharedPair()
+        val oldId = "edge.example:443:cdn.example"
+        for (list in listOf(listOf(nl, fi), listOf(fi, nl))) {
+            assertEquals(fi, resolveSelectedServer(list, oldId, serverSelectionKey(fi), allowFallback = false))
+            assertEquals(nl, resolveSelectedServer(list, oldId, serverSelectionKey(nl), allowFallback = false))
+        }
+        // An old id with a name fitting neither: not guessed.
+        assertNull(resolveSelectedServer(listOf(nl, fi), oldId, "швеция 1", allowFallback = false))
+    }
+
+    @Test
+    fun `a moved profile is found by its name only when the name is unique`() {
+        val (nl, fi) = sharedPair()
+        val moved = fi.copy(address = "new.example")
+        val list = assignStandardServerIds(listOf(nl, moved))
+        assertEquals("Финляндия 2", resolveSelectedServer(list, fi.id, serverSelectionKey(fi), allowFallback = false)?.name)
+
+        val twins = assignStandardServerIds(listOf(fi.copy(address = "a.example"), fi.copy(address = "b.example")))
+        assertNull(resolveSelectedServer(twins, fi.id, serverSelectionKey(fi), allowFallback = false))
+    }
+
     private fun server(id: String, source: ServerSource) = Server(
         id = id,
         name = "Server",

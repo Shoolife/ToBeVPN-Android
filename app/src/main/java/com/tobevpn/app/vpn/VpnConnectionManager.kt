@@ -30,7 +30,7 @@ import com.tobevpn.app.domain.model.Server
 import com.tobevpn.app.domain.model.ServerSource
 import com.tobevpn.app.presentation.servers.serverSelectionKey
 import com.tobevpn.app.presentation.servers.stableServerId
-import com.tobevpn.app.presentation.servers.isSelectedServer
+import com.tobevpn.app.presentation.servers.resolveSelectedServer
 import com.tobevpn.app.domain.model.UsageInfo
 import com.tobevpn.app.util.SafeDiagnostics
 import com.tobevpn.app.util.diagnosticServerDescriptor
@@ -917,13 +917,12 @@ class VpnConnectionManager @Inject constructor(
         val resolved = refreshed.let {
                 val availableServers = refreshed.filter { it.isAvailable }
                 if (preserveServerSelection) {
-                    availableServers.firstOrNull {
-                        isSelectedServer(
-                            server = it,
-                            selectedId = server.id,
-                            selectedKey = serverSelectionKey(server),
-                        )
-                    }
+                    resolveSelectedServer(
+                        servers = availableServers,
+                        selectedId = server.id,
+                        selectedKey = serverSelectionKey(server),
+                        allowFallback = false,
+                    )
                 } else if (automatic) {
                     val verifiedDelays = baseStationBypassProfileProbeRepository
                         .getCachedProfileDelays(availableServers)

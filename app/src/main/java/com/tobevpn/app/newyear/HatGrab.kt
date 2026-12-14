@@ -253,7 +253,7 @@ private val SKIN = Color(0xFFF6C9A5)
 private val SKIN_LINE = Color(0xFFD9A07C)
 
 /** Santa's arm (a red sleeve, a white fur cuff) and hand, from [from] to [hand]. */
-private fun DrawScope.drawHand(from: Offset, hand: Offset, grip: Float, w: Float) {
+internal fun DrawScope.drawHand(from: Offset, hand: Offset, grip: Float, w: Float) {
     val dx = hand.x - from.x
     val dy = hand.y - from.y
     val len = hypot(dx, dy)

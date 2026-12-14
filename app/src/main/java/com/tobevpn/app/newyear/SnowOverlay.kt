@@ -350,6 +350,7 @@ fun NewYearSnowOverlay(surfaces: SnowSurfaces, dark: Boolean, state: NewYear.Sta
                 }
                 if (state.snow) SnowNative.step(dt)
                 holder.read()
+                holder.checkSweep(now)
                 holder.frameDt = dt
                 surfaces.overlayOriginX = holder.originX
                 surfaces.overlayOriginY = holder.originY
@@ -439,11 +440,78 @@ private fun makeLightSprite(): Bitmap {
 }
 
 /** What the overlay keeps between frames: sizes, buffers, smoke, outfit. */
+/** How often the "Snow clearer" check reads the drifts. */
+private const val SWEEP_CHECK_NS = 300_000_000L
+/** At least this many blocks on screen (the button and the cards). */
+private const val SWEEP_MIN_BLOCKS = 3
+/** The snow on all the blocks together (mean depths, dp) that makes it worth sweeping:
+ *  a few minutes of snowfall on Home. */
+private const val SWEEP_LOADED_DP = 3f
+/** Swept: at most this share of the most snow is left on them all together... */
+private const val SWEEP_CLEAN_SHARE = 0.25f
+/** ... and each block has lost at least half of its own (none skipped)... */
+private const val SWEEP_BLOCK_LEFT_SHARE = 0.5f
+/** ... unless it only ever held a dusting (dp). */
+private const val SWEEP_BLOCK_FRESH_DP = 0.3f
+
 private class OverlayHolder {
     /** The theme: the light one draws snow with blue shading instead of black. */
     var dark = true
     /** Where each card's top was last frame (dp): it moved, it was scrolled. */
     private val lastTops = HashMap<Int, Float>()
+    /** The raised surfaces (the button's dome, the cards) on screen this frame. */
+    private val shownRaised = mutableListOf<Int>()
+
+    // "Snow clearer": the blocks on screen had a fair fall of snow, then
+    // most of it was swept off all of them (finger, tilt, pull, the button).
+    // Fresh flakes keep landing, so "clean" is relative to what lay there.
+    private var sweepDone = NewYear.hasSweepAchievement()
+    private var sweepPeak = 0f
+    /** Each block's most snow since counting began (dp). */
+    private val sweepBlockPeak = HashMap<Int, Float>()
+    private var sweepBlocks = emptyList<Int>()
+    private var sweepCheckedAt = 0L
+    private var cells = FloatArray(256)
+
+    private fun meanSnow(slot: Int): Float {
+        val n = SnowNative.surfaceLen(slot)
+        if (n <= 0) return 0f
+        if (cells.size < n) cells = FloatArray(n + 64)
+        val got = SnowNative.heights(slot, cells)
+        if (got <= 0) return 0f
+        var sum = 0f
+        for (i in 0 until got) sum += cells[i]
+        return sum / got
+    }
+
+    /** A few times a second: the snow on the blocks reached [SWEEP_LOADED_DP] in all,
+     *  then fell to [SWEEP_CLEAN_SHARE] of its most, every block swept at least by half. */
+    fun checkSweep(now: Long) {
+        if (sweepDone || now - sweepCheckedAt < SWEEP_CHECK_NS) return
+        sweepCheckedAt = now
+        if (shownRaised.size < SWEEP_MIN_BLOCKS) return
+        // Other blocks on screen (scrolled, another layout): counted afresh.
+        if (shownRaised != sweepBlocks) {
+            sweepBlocks = shownRaised.toList()
+            sweepPeak = 0f
+            sweepBlockPeak.clear()
+        }
+        var total = 0f
+        // Every block swept at least by half (none skipped), not to bare.
+        var everyTouched = true
+        for (slot in shownRaised) {
+            val mean = meanSnow(slot)
+            total += mean
+            val peak = maxOf(sweepBlockPeak[slot] ?: 0f, mean)
+            sweepBlockPeak[slot] = peak
+            if (mean > peak * SWEEP_BLOCK_LEFT_SHARE && mean > SWEEP_BLOCK_FRESH_DP) everyTouched = false
+        }
+        sweepPeak = maxOf(sweepPeak, total)
+        if (sweepPeak >= SWEEP_LOADED_DP && total <= sweepPeak * SWEEP_CLEAN_SHARE && everyTouched) {
+            sweepDone = true
+            NewYear.unlockSweepAchievement()
+        }
+    }
 
     /** Whether the power button's top is bare (no hat on it) for snow to lie on. */
     @Volatile var domeTakesSnow = true
@@ -523,7 +591,9 @@ private class OverlayHolder {
         // The power button's dome takes a snow cap, unless a hat sits there;
         // it shrinks with the button when pressed.
         val dome = surfaces.dome
+        shownRaised.clear()
         if (domeTakesSnow && dome != null && dome.width > 0) {
+            shownRaised += 0
             val k = surfaces.domeScale()
             SnowNative.surface(0, 1, (dome.center.x - ox) / density, (dome.center.y - oy) / density, dome.width / 2 / density * k, 9f * k, 0f)
         } else {
@@ -543,6 +613,7 @@ private class OverlayHolder {
                 val was = lastTops[slot]
                 if (was != null && kotlin.math.abs(top - was) > 0.1f) scrolled = true
                 lastTops[slot] = top
+                shownRaised += slot
                 SnowNative.surface(slot, 0, (r.left - ox) / density, top, r.width / density, 12f, radius / density)
             }
             slot += 1

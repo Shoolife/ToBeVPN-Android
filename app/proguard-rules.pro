@@ -69,3 +69,7 @@
 -keep class org.bouncycastle.math.ec.rfc8032.** { *; }
 -keep class org.bouncycastle.crypto.** { *; }
 -dontwarn org.bouncycastle.**
+
+# Play In-App Review (review-ktx 2.0.2) refers to an annotation from
+# play-services-basement that is not on the classpath; it has no runtime use.
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite

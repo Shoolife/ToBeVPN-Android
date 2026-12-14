@@ -60,6 +60,8 @@ import com.tobevpn.app.presentation.components.fixedLayoutTextStyle
 @Composable
 fun NewYearDecorScreen(onBack: () -> Unit) {
     val state by NewYear.state.collectAsStateWithLifecycle()
+    val earned by NewYear.achievements.collectAsStateWithLifecycle()
+    fun had(id: String) = earned.any { it.id == id }
     val groupColor = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f) else Color(0xFFF4F4F6)
     val dividerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
     val dark = frostDark()
@@ -172,6 +174,31 @@ fun NewYearDecorScreen(onBack: () -> Unit) {
                     checked = state.splash,
                     onCheckedChange = { NewYear.setPart(NewYear.Part.SPLASH, it) },
                 )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
+                TextStyleToggleRow(
+                    title = stringResource(R.string.newyear_part_scenes),
+                    description = stringResource(R.string.newyear_part_scenes_description),
+                    checked = state.scenes,
+                    onCheckedChange = { NewYear.setPart(NewYear.Part.SCENES, it) },
+                )
+                // The secrets, each only once found: nothing here gives away
+                // where the rest are hidden.
+                val secrets = buildList {
+                    if (state.fireworksFound) add(Triple(R.string.newyear_part_fireworks, R.string.newyear_part_fireworks_description, NewYear.Part.FIREWORKS to state.fireworks))
+                    if (had(NewYear.ACHIEVEMENT_SNOWBALL)) add(Triple(R.string.newyear_part_snowballs, R.string.newyear_part_snowballs_description, NewYear.Part.SNOWBALLS to state.snowballs))
+                    if (had(NewYear.ACHIEVEMENT_YEAR)) add(Triple(R.string.newyear_part_year_flip, R.string.newyear_part_year_flip_description, NewYear.Part.YEAR_FLIP to state.yearFlip))
+                    if (had(NewYear.ACHIEVEMENT_HAT)) add(Triple(R.string.newyear_part_about_hat, R.string.newyear_part_about_hat_description, NewYear.Part.ABOUT_HAT to state.aboutHat))
+                    if (earned.isNotEmpty()) add(Triple(R.string.newyear_part_achievements, R.string.newyear_part_achievements_description, NewYear.Part.ACHIEVEMENTS to state.achievementsShown))
+                }
+                for ((title, description, part) in secrets) {
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
+                    TextStyleToggleRow(
+                        title = stringResource(title),
+                        description = stringResource(description),
+                        checked = part.second,
+                        onCheckedChange = { NewYear.setPart(part.first, it) },
+                    )
+                }
             }
         }
         val wear: @Composable () -> Unit = {

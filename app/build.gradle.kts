@@ -241,6 +241,11 @@ android {
         create("playRelease") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
+            // Google Play's build says so in its version (1.1.6-play), as the
+            // TV's does: the User-Agent and diagnostics tell it from the
+            // site's APK of the same number. Every version check drops the
+            // suffix (it is cut at the first '-').
+            versionNameSuffix = "-play"
             buildConfigField("boolean", "IN_APP_UPDATES_ENABLED", "false")
             buildConfigField("boolean", "PLAY_DISTRIBUTION", "true")
         }
@@ -282,6 +287,15 @@ android {
 
     sourceSets {
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
+        // The New Year greetings for our own (their photos, names and Telegram
+        // IDs) live in src/friends, kept out of the public repository (only
+        // its encrypted archive is in it: scripts/friends.sh). Without that
+        // folder, src/nofriends gives an empty list in its place.
+        val friends = file("src/friends")
+        val greetings = if (friends.isDirectory) "src/friends" else "src/nofriends"
+        getByName("main").java.directories.add("$projectDir/$greetings/java")
+        getByName("main").kotlin.directories.add("$projectDir/$greetings/java")
+        if (friends.isDirectory) getByName("main").res.directories.add("$projectDir/src/friends/res")
     }
 }
 
@@ -364,6 +378,7 @@ dependencies {
 
     // Google Play Billing: only to read the Play account country (external payment rules).
     implementation(libs.play.billing.ktx)
+    implementation(libs.play.review.ktx)
 
     // SQLCipher
     implementation(libs.sqlcipher)

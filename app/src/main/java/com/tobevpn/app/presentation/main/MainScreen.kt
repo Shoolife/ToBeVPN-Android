@@ -1,5 +1,7 @@
 package com.tobevpn.app.presentation.main
 
+import com.tobevpn.app.newyear.moonMoment
+import com.tobevpn.app.newyear.sleepMoment
 import com.tobevpn.app.newyear.GarlandPart
 import com.tobevpn.app.newyear.LocalSnowSurfaces
 import com.tobevpn.app.newyear.NewYear
@@ -411,6 +413,12 @@ fun MainScreen(
         yearSummary = true
     }
     val paidPlan = (authState as? AuthState.Authenticated)?.plan.let { it == UserPlan.PAID || it == UserPlan.ADMIN }
+    val myTelegramId = (authState as? AuthState.Authenticated)?.telegramId
+    val friendSecret = com.tobevpn.app.newyear.FriendSecret.has(myTelegramId)
+    var friendSecretOpen by remember { mutableStateOf(false) }
+    var friendShown by remember { mutableStateOf<com.tobevpn.app.newyear.FriendSecret?>(null) }
+    // Everyone else: fireworks over the screen (while the decor is on).
+    val titleFireworks = com.tobevpn.app.newyear.rememberTitleFireworks()
     LaunchedEffect(paidPlan, newYear.enabled) {
         // From 00:00 on 1 December, checked each minute.
         while (true) {
@@ -447,7 +455,27 @@ fun MainScreen(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .alignByBaseline()
-                                .newYearGarland(newYear.active && newYear.logo, GarlandPart.TITLE, darkTheme),
+                                .newYearGarland(newYear.active && newYear.logo, GarlandPart.TITLE, darkTheme)
+                                // A secret for our own (by account): the name opens it.
+                                .then(
+                                    if (friendSecret || (newYear.active && newYear.fireworks)) {
+                                        Modifier.clickable(
+                                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                            indication = null,
+                                        ) {
+                                            // More taps while it is on: more volleys (debug goes round otherwise).
+                                            val mine = if (titleFireworks.active) null else com.tobevpn.app.newyear.FriendSecret.forOpening(myTelegramId)
+                                            if (mine != null) {
+                                                friendShown = mine
+                                                friendSecretOpen = true
+                                            } else if (newYear.active && newYear.fireworks) {
+                                                titleFireworks.launch()
+                                            }
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -466,7 +494,18 @@ fun MainScreen(
                                 .weight(1f, fill = false)
                                 .alignByBaseline()
                                 .padding(start = 8.dp)
-                                .newYearGarland(newYear.active && newYear.logo, GarlandPart.PARTNER, darkTheme),
+                                .newYearGarland(newYear.active && newYear.logo, GarlandPart.PARTNER, darkTheme)
+                                // Our own (with a greeting on the name): fireworks here.
+                                .then(
+                                    if (friendSecret && newYear.active && newYear.fireworks) {
+                                        Modifier.clickable(
+                                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                            indication = null,
+                                        ) { titleFireworks.launch() }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -924,6 +963,8 @@ fun MainScreen(
     )
     if (santaWorkshop) SantaWorkshopDialog(onDismiss = { santaWorkshop = false })
     YearSummaryOverlay(visible = yearSummary, onDismiss = { yearSummary = false })
+    com.tobevpn.app.newyear.FriendSecretOverlay(friendShown, visible = friendSecretOpen, onDismiss = { friendSecretOpen = false })
+    com.tobevpn.app.newyear.TitleFireworksLayer(titleFireworks)
 
     if (showSubscriptionSheet) {
         SubscriptionBottomSheet(
@@ -1448,6 +1489,14 @@ private fun ConnectButtonLarge(
     val rippleIndication = androidx.compose.material3.ripple(
         color = MaterialTheme.colorScheme.onSurface,
     )
+    // New Year: on connecting, the button is a full moon for a moment, Santa's
+    // sleigh flying across it.
+    val moon = com.tobevpn.app.newyear.rememberMoonMoment(isConnected)
+    // And on turning off: the button falls asleep (a moon in a nightcap, "z"s).
+    val sleep = com.tobevpn.app.newyear.rememberSleepMoment(
+        connected = isConnected,
+        disconnected = !isPreparing && connectionState is ConnectionState.Disconnected,
+    )
     val buttonSize = when {
         enlarged -> 288.dp
         medium -> 264.dp
@@ -1475,7 +1524,9 @@ private fun ConnectButtonLarge(
                     com.tobevpn.app.newyear.SnowJolt.button()
                     onClick()
                 },
-            ),
+            )
+            .moonMoment(moon)
+            .sleepMoment(sleep),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

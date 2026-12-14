@@ -23,3 +23,7 @@ keystore.properties
 # Firebase project config (read by app/build.gradle.kts)
 app/google-services.json
 snow/target/
+
+# The New Year greetings for our own: private (only the encrypted archive,
+# secrets/friends.tar.gz.gpg, is committed; scripts/friends.sh).
+app/src/friends/

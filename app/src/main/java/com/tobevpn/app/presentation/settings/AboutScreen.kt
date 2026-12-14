@@ -47,6 +47,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.StarRate
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Info
@@ -100,6 +101,7 @@ import com.tobevpn.app.util.DiagnosticLogState
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,6 +118,13 @@ fun AboutScreen(
     val context = LocalContext.current
     var showWhatsNew by remember { mutableStateOf(false) }
     var hatEarned by remember { mutableStateOf(false) }
+    var yearEarned by remember { mutableStateOf(false) }
+    LaunchedEffect(yearEarned) {
+        if (yearEarned) {
+            kotlinx.coroutines.delay(4_500)
+            yearEarned = false
+        }
+    }
     LaunchedEffect(hatEarned) {
         if (hatEarned) {
             kotlinx.coroutines.delay(4_500)
@@ -240,7 +249,7 @@ fun AboutScreen(
         val brand: @Composable () -> Unit = {
                 // New Year: the logo wears the hat (pull it off: a hand puts it
                 // back, the first time an achievement); held, the diagnostics.
-                val newYearHat = com.tobevpn.app.newyear.NewYear.state.collectAsStateWithLifecycle().value.let { it.active && it.outfit }
+                val newYearHat = com.tobevpn.app.newyear.NewYear.state.collectAsStateWithLifecycle().value.let { it.active && it.outfit && it.aboutHat }
                 Spacer(modifier = Modifier.height(24.dp))
                 // A large tablet: the logo bigger still than its name.
                 val logoDensity = androidx.compose.ui.platform.LocalDensity.current
@@ -312,6 +321,9 @@ fun AboutScreen(
                 // On a large tablet the version card is not above it.
                 if (!twoColumns) Spacer(modifier = Modifier.height(12.dp))
 
+                RateAppCard()
+                Spacer(modifier = Modifier.height(12.dp))
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -377,17 +389,15 @@ fun AboutScreen(
         }
         val copyright: @Composable () -> Unit = {
                 Spacer(modifier = Modifier.height(24.dp))
-                Text(
+                // The year turns over at a tap (New Year decor): «Time traveller».
+                com.tobevpn.app.newyear.YearFlipCopyright(
                     text = stringResource(R.string.about_copyright),
                     style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 6.dp),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
+                    onAchievement = { yearEarned = true },
                 )
                 Spacer(modifier = Modifier.height(24.dp))
         }
@@ -430,12 +440,11 @@ fun AboutScreen(
                         Spacer(modifier = Modifier.height(48.dp))
                         versionCard()
                         Spacer(modifier = Modifier.height(24.dp))
-                        Text(
+                        com.tobevpn.app.newyear.YearFlipCopyright(
                             text = stringResource(R.string.about_copyright),
                             style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
+                            onAchievement = { yearEarned = true },
                         )
                     }
                 }
@@ -475,6 +484,14 @@ fun AboutScreen(
     com.tobevpn.app.newyear.AchievementBanner(
         visible = hatEarned,
         id = com.tobevpn.app.newyear.NewYear.ACHIEVEMENT_HAT,
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .statusBarsPadding()
+            .padding(top = 12.dp, start = 16.dp, end = 16.dp),
+    )
+    com.tobevpn.app.newyear.AchievementBanner(
+        visible = yearEarned,
+        id = com.tobevpn.app.newyear.NewYear.ACHIEVEMENT_YEAR,
         modifier = Modifier
             .align(Alignment.TopCenter)
             .statusBarsPadding()
@@ -976,5 +993,68 @@ private fun AboutLinkRow(
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * «Rate the app», a block of its own: Google Play's review dialog with its
+ * stars, right in the app; if Play does not show it (it limits how often),
+ * the app's page on Play instead.
+ */
+@Composable
+private fun RateAppCard() {
+    val activity = androidx.activity.compose.LocalActivity.current
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = !busy) {
+                busy = true
+                scope.launch {
+                    if (activity != null) {
+                        com.tobevpn.app.util.PlayReview.askNow(activity)
+                    } else {
+                        com.tobevpn.app.util.PlayReview.openListing(context)
+                    }
+                    busy = false
+                }
+            },
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        // No stars here: filled, they read as the user's own rating. The
+        // stars are in Play's dialog, where the user picks them.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.StarRate,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(modifier = Modifier.size(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.about_rate_title),
+                    style = fixedLayoutTextStyle(MaterialTheme.typography.bodyLarge),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.about_rate_subtitle),
+                    style = fixedLayoutTextStyle(MaterialTheme.typography.bodySmall),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

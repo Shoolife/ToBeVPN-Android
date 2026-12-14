@@ -1,5 +1,7 @@
 package com.tobevpn.app.newyear
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
@@ -355,8 +357,13 @@ private fun WorkshopContent(
 /** The achievement just earned: the same card as in the achievements' list, sliding in from the top. */
 @Composable
 internal fun AchievementBanner(visible: Boolean, modifier: Modifier = Modifier, id: String = NewYear.ACHIEVEMENT_THIEF) {
+    // Achievements switched off: still earned, never announced.
+    val shown = NewYear.state.collectAsStateWithLifecycle().value.achievementsShown
+    // Starts hidden, so a card that is visible from its first frame still slides in.
+    val state = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(false) }
+    state.targetState = visible && shown
     AnimatedVisibility(
-        visible = visible,
+        visibleState = state,
         modifier = modifier,
         enter = androidx.compose.animation.slideInVertically(tween(650, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { -it * 2 } +
             fadeIn(tween(450)),

@@ -277,6 +277,10 @@ fun ServerListScreen(
         lastStandardProbeProgress
     }
     val automaticSource = automaticSelectionSource(selectedServerKey)
+    // The one profile shown selected: the same choice Home and the connection make.
+    val selectedListServerId = remember(displayedServers, selectedServerId, selectedServerKey) {
+        resolveSelectedServer(displayedServers, selectedServerId, selectedServerKey, allowFallback = false)?.id
+    }
     val automaticSelectionForCurrentTab = automaticServerSelection &&
         automaticSource == if (showingBypass) {
             ServerSource.BASE_STATION_BYPASS
@@ -837,11 +841,7 @@ fun ServerListScreen(
                                         ) {
                                         ServerItem(
                                             server = server,
-                                            selected = !automaticServerSelection && selectable && isSelectedServer(
-                                                server = server,
-                                                selectedId = selectedServerId,
-                                                selectedKey = selectedServerKey,
-                                            ),
+                                            selected = !automaticServerSelection && selectable && server.id == selectedListServerId,
                                             enabled = selectable && (!showingBypass ||
                                                 !displayedLoading ||
                                                 // Zero is the only unfinished state. A completed
