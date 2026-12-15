@@ -801,12 +801,7 @@ private fun KeeneticTestCard() {
                                 )
                             }
                             android.widget.Toast.makeText(context, copiedText, android.widget.Toast.LENGTH_SHORT).show()
-                            runCatching {
-                                context.startActivity(
-                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(supportLink))
-                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            }
+                            com.tobevpn.app.util.TelegramDeepLinks.open(context, supportLink)
                         },
                         shape = RoundedCornerShape(13.dp),
                         modifier = Modifier.fillMaxWidth().height(48.dp),

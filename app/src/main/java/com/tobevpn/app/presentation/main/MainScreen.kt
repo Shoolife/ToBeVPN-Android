@@ -2389,8 +2389,8 @@ private fun BlockedDialog(onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
-                context.startActivity(intent)
+                // Support in Telegram, straight into the app (tg://).
+                com.tobevpn.app.util.TelegramDeepLinks.open(context, link)
             }) {
                 Text(
                     stringResource(R.string.block_appeal_button),

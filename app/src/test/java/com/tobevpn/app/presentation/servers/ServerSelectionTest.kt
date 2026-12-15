@@ -134,16 +134,18 @@ class ServerSelectionTest {
     }
 
     @Test
-    fun `unmeasured bypass servers retain profile order`() {
-        val first = server("first", ServerSource.BASE_STATION_BYPASS).copy(ping = -1)
-        val second = server("second", ServerSource.BASE_STATION_BYPASS).copy(ping = 20)
+    fun `before the check the profile order stays but unavailable servers sink at once`() {
+        val down = server("down", ServerSource.BASE_STATION_BYPASS).copy(ping = -1)
+        val slow = server("slow", ServerSource.BASE_STATION_BYPASS).copy(ping = 90)
+        val unknown = server("unknown", ServerSource.BASE_STATION_BYPASS).copy(ping = 0)
+        val fast = server("fast", ServerSource.BASE_STATION_BYPASS).copy(ping = 20)
 
         val sorted = sortBaseStationBypassServersForDisplay(
-            servers = listOf(first, second),
+            servers = listOf(down, slow, unknown, fast),
             pingsMeasured = false,
         )
 
-        assertEquals(listOf("first", "second"), sorted.map(Server::id))
+        assertEquals(listOf("slow", "unknown", "fast", "down"), sorted.map(Server::id))
     }
 
     @Test

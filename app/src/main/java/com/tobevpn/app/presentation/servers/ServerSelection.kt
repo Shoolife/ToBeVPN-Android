@@ -182,13 +182,18 @@ fun sortBaseStationBypassServersForDisplay(
 /**
  * After an explicit end-to-end Xray check, put confirmed profiles first by
  * real delay and group failed profiles at the bottom. Before the check the
- * server order supplied by the panel/profile remains untouched.
+ * panel's order stays, but servers already known to be unavailable (their
+ * quick ping failed, or the panel turned them off) go to the bottom at once,
+ * as after the check: the list reads better with the dead ones out of the way.
  */
 fun sortVerifiedServersForDisplay(
     servers: List<Server>,
     pingsMeasured: Boolean,
 ): List<Server> {
-    if (!pingsMeasured) return servers
+    if (!pingsMeasured) {
+        val (down, up) = servers.partition { !it.isAvailable || it.ping < 0L }
+        return up + down
+    }
     return servers.withIndex()
         .sortedWith(
             compareBy<IndexedValue<Server>> { indexed ->

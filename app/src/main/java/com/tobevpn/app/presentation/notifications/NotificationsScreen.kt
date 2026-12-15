@@ -714,11 +714,9 @@ private fun webLinkOrNull(raw: String?): Uri? {
     return uri
 }
 
-/** Hands the link to the system: a t.me link opens Telegram if it is installed, otherwise a browser. */
+/** Hands the link to the system: a t.me link through its tg:// deep link (any Telegram client), otherwise a browser. */
 private fun openWebLink(context: Context, uri: Uri) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
+    if (!com.tobevpn.app.util.TelegramDeepLinks.open(context, uri.toString())) {
         Toast.makeText(context, R.string.notification_link_failed, Toast.LENGTH_SHORT).show()
     }
 }

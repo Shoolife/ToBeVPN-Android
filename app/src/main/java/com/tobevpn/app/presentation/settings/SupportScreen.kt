@@ -87,13 +87,8 @@ fun SupportScreen(
     val context = LocalContext.current
     val supportLink = stringResource(R.string.block_appeal_link)
     val openSupport: () -> Unit = {
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(supportLink)).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                },
-            )
-        }
+        // Straight into Telegram (tg://), a browser only without a client.
+        com.tobevpn.app.util.TelegramDeepLinks.open(context, supportLink)
     }
 
     // Question → answer string-resource pairs, rendered as an expandable list.

@@ -141,11 +141,8 @@ fun AboutScreen(
     val diagnosticShareSubject = stringResource(R.string.diagnostics_share_subject)
     val diagnosticShareTitle = stringResource(R.string.diagnostics_share_title)
     val openLink: (String) -> Unit = { url ->
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
+        // A Telegram link straight into Telegram (tg://); others as they are.
+        com.tobevpn.app.util.TelegramDeepLinks.open(context, url)
     }
 
     LaunchedEffect(viewModel, diagnosticShareSubject, diagnosticShareTitle) {

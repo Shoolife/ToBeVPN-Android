@@ -442,7 +442,7 @@ private fun makeLightSprite(): Bitmap {
 /** What the overlay keeps between frames: sizes, buffers, smoke, outfit. */
 /** How often the "Snow clearer" check reads the drifts. */
 private const val SWEEP_CHECK_NS = 300_000_000L
-/** At least this many blocks on screen (the button and the cards). */
+/** At least this many cards on screen (the power button does not count). */
 private const val SWEEP_MIN_BLOCKS = 3
 /** The snow on all the blocks together (mean depths, dp) that makes it worth sweeping:
  *  a few minutes of snowfall on Home. */
@@ -459,7 +459,7 @@ private class OverlayHolder {
     var dark = true
     /** Where each card's top was last frame (dp): it moved, it was scrolled. */
     private val lastTops = HashMap<Int, Float>()
-    /** The raised surfaces (the button's dome, the cards) on screen this frame. */
+    /** The cards on screen this frame (for «Snow clearer»: the power button does not count). */
     private val shownRaised = mutableListOf<Int>()
 
     // "Snow clearer": the blocks on screen had a fair fall of snow, then
@@ -593,7 +593,6 @@ private class OverlayHolder {
         val dome = surfaces.dome
         shownRaised.clear()
         if (domeTakesSnow && dome != null && dome.width > 0) {
-            shownRaised += 0
             val k = surfaces.domeScale()
             SnowNative.surface(0, 1, (dome.center.x - ox) / density, (dome.center.y - oy) / density, dome.width / 2 / density * k, 9f * k, 0f)
         } else {
