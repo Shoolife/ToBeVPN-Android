@@ -67,10 +67,12 @@ ToBeVPN — нативный Android-клиент к VPN-сети: подклю�
     <tr>
       <td align="center"><b>Рефералы</b></td>
       <td align="center"><b>Настройки</b></td>
+      <td align="center"><b>О приложении</b></td>
     </tr>
     <tr>
       <td><img src="docs/screenshots/android/referrals.jpg" alt="Рефералы — ToBeVPN Android" width="260" /></td>
       <td><img src="docs/screenshots/android/settings.jpg" alt="Настройки — ToBeVPN Android" width="260" /></td>
+      <td><img src="docs/screenshots/android/about.jpg" alt="О приложении — ToBeVPN Android" width="260" /></td>
     </tr>
   </table>
 </div>
